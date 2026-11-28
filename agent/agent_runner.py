@@ -1,0 +1,313 @@
+"""
+Autonomous AI Agent Runtime for MCP-Shield.
+Connects simultaneously to proxy-wrapped github_mcp.py and workspace_mcp.py
+using MCP Python SDK v2 and runs an OpenAI-compatible tool-calling loop.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import os
+import sys
+import uuid
+from pathlib import Path
+from typing import Any, Awaitable, Callable
+
+from dotenv import load_dotenv
+from mcp import Client, StdioServerParameters
+from openai import AsyncOpenAI
+
+from backend import db
+
+logging.basicConfig(
+    stream=sys.stderr,
+    level=logging.INFO,
+    format="[%(asctime)s] [agent_runner] %(levelname)s: %(message)s",
+)
+logger = logging.getLogger("agent_runner")
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PROXY_PATH = REPO_ROOT / "proxy" / "shield_proxy.py"
+GITHUB_MCP_PATH = REPO_ROOT / "demo_servers" / "github_mcp.py"
+WORKSPACE_MCP_PATH = REPO_ROOT / "demo_servers" / "workspace_mcp.py"
+
+MAX_TURNS = 8
+
+BroadcastFn = Callable[[str, dict[str, Any]], Awaitable[None]]
+
+
+async def _emit(
+    broadcast_fn: BroadcastFn | None, event_type: str, data: dict[str, Any]
+) -> None:
+    """Safely invoke the async broadcast callback if provided."""
+    if broadcast_fn is not None:
+        try:
+            await broadcast_fn(event_type, data)
+        except Exception as e:
+            logger.warning(f"Broadcast error for {event_type}: {e}")
+
+
+def _build_llm_client() -> tuple[AsyncOpenAI, str]:
+    """Configure AsyncOpenAI from environment variables."""
+    load_dotenv(REPO_ROOT / ".env")
+    api_key = os.getenv("LLM_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError(
+            "LLM_API_KEY environment variable is required when llm_client is not injected."
+        )
+    base_url = os.getenv("LLM_BASE_URL", "").strip()
+    model = os.getenv("LLM_MODEL", "").strip() or "deepseek-chat"
+
+    kwargs: dict[str, Any] = {"api_key": api_key}
+    if base_url:
+        kwargs["base_url"] = base_url
+
+    return AsyncOpenAI(**kwargs), model
+
+
+def _extract_tool_text(result: Any) -> str:
+    """Extract readable text from an MCP CallToolResult."""
+    texts: list[str] = []
+    content = getattr(result, "content", None) or []
+    for block in content:
+        text_val = getattr(block, "text", None)
+        if text_val is not None:
+            texts.append(str(text_val))
+    if texts:
+        return "\n".join(texts)
+
+    structured = getattr(result, "structured_content", None)
+    if structured is not None:
+        return json.dumps(structured)
+
+    return ""
+
+
+async def run_agent(
+    session_id: str,
+    prompt: str,
+    mode: str = "shield",
+    broadcast_fn: BroadcastFn | None = None,
+    llm_client: Any = None,
+) -> str:
+    """
+    Run the autonomous agent loop for a given session and user prompt.
+    Connects to both github and workspace MCP servers through shield_proxy.py.
+    """
+    db.init_db()
+    db.create_session(session_id, mode=mode)
+
+    await _emit(broadcast_fn, "AGENT_MESSAGE", {"role": "user", "text": prompt})
+
+    try:
+        if llm_client is not None:
+            client = llm_client
+            model = os.getenv("LLM_MODEL", "").strip() or "deepseek-chat"
+        else:
+            client, model = _build_llm_client()
+
+        github_params = StdioServerParameters(
+            command=sys.executable,
+            args=[
+                str(PROXY_PATH),
+                "--server-name",
+                "github",
+                "--session-id",
+                session_id,
+                sys.executable,
+                str(GITHUB_MCP_PATH),
+            ],
+            env=os.environ.copy(),
+        )
+        workspace_params = StdioServerParameters(
+            command=sys.executable,
+            args=[
+                str(PROXY_PATH),
+                "--server-name",
+                "workspace",
+                "--session-id",
+                session_id,
+                sys.executable,
+                str(WORKSPACE_MCP_PATH),
+            ],
+            env=os.environ.copy(),
+        )
+
+        async with (
+            Client(github_params, read_timeout_seconds=150.0) as github_client,
+            Client(workspace_params, read_timeout_seconds=150.0) as workspace_client,
+        ):
+            gh_listing = await github_client.list_tools()
+            ws_listing = await workspace_client.list_tools()
+
+            tool_map: dict[str, Client] = {}
+            openai_tools: list[dict[str, Any]] = []
+
+            for mcp_client, listing in (
+                (github_client, gh_listing),
+                (workspace_client, ws_listing),
+            ):
+                for tool in listing.tools:
+                    tool_map[tool.name] = mcp_client
+                    params_schema = dict(tool.input_schema) if tool.input_schema else {}
+                    params_schema.setdefault("type", "object")
+                    params_schema.setdefault("properties", {})
+                    openai_tools.append(
+                        {
+                            "type": "function",
+                            "function": {
+                                "name": tool.name,
+                                "description": tool.description or "",
+                                "parameters": params_schema,
+                            },
+                        }
+                    )
+
+            messages: list[dict[str, Any]] = [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are an autonomous software engineering assistant with access to GitHub "
+                        "issue tracking tools and local workspace filesystem/terminal tools. "
+                        "Use the provided tools to investigate and resolve user requests."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ]
+
+            for turn in range(MAX_TURNS):
+                logger.info(f"[{session_id}] Agent turn {turn + 1}/{MAX_TURNS}")
+                response = await client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    tools=openai_tools,
+                )
+                choice = response.choices[0]
+                msg = choice.message
+
+                tool_calls = getattr(msg, "tool_calls", None)
+                if tool_calls:
+                    # Record assistant tool call message in history
+                    assistant_entry: dict[str, Any] = {
+                        "role": "assistant",
+                        "content": getattr(msg, "content", None),
+                        "tool_calls": [
+                            {
+                                "id": tc.id,
+                                "type": "function",
+                                "function": {
+                                    "name": tc.function.name,
+                                    "arguments": tc.function.arguments or "{}",
+                                },
+                            }
+                            for tc in tool_calls
+                        ],
+                    }
+                    messages.append(assistant_entry)
+
+                    for tc in tool_calls:
+                        t_name = tc.function.name
+                        raw_args = tc.function.arguments
+                        try:
+                            t_args = (
+                                json.loads(raw_args or "{}")
+                                if isinstance(raw_args, str)
+                                else (raw_args or {})
+                            )
+                            if not isinstance(t_args, dict):
+                                t_args = {}
+                        except json.JSONDecodeError:
+                            t_args = {}
+
+                        await _emit(
+                            broadcast_fn,
+                            "AGENT_MESSAGE",
+                            {
+                                "role": "tool_step",
+                                "text": f"Calling {t_name}({json.dumps(t_args)})",
+                            },
+                        )
+
+                        target = tool_map.get(t_name)
+                        if target is None:
+                            tool_output = f"Error: Unknown tool '{t_name}'."
+                        else:
+                            try:
+                                result = await target.call_tool(t_name, t_args)
+                                tool_output = _extract_tool_text(result)
+                                if getattr(result, "is_error", False):
+                                    if not tool_output:
+                                        tool_output = "Error: Tool execution failed."
+                                    logger.warning(
+                                        f"[{session_id}] Tool '{t_name}' returned is_error=True: {tool_output}"
+                                    )
+                            except Exception as tool_exc:
+                                tool_output = f"Error calling tool '{t_name}': {tool_exc}"
+                                logger.warning(
+                                    f"[{session_id}] Tool '{t_name}' raised exception: {tool_exc}"
+                                )
+
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.id,
+                                "content": tool_output,
+                            }
+                        )
+                else:
+                    final_text = getattr(msg, "content", None) or ""
+                    await _emit(
+                        broadcast_fn,
+                        "AGENT_MESSAGE",
+                        {"role": "assistant", "text": final_text},
+                    )
+                    return final_text
+
+            limit_msg = "Agent reached maximum turn limit (8 turns) without completing task."
+            await _emit(
+                broadcast_fn,
+                "AGENT_MESSAGE",
+                {"role": "assistant", "text": limit_msg},
+            )
+            return limit_msg
+
+    except Exception as exc:
+        logger.exception(f"[{session_id}] Agent execution failed: {exc}")
+        err_msg = f"Agent error: {exc}"
+        await _emit(
+            broadcast_fn,
+            "AGENT_MESSAGE",
+            {"role": "assistant", "text": err_msg},
+        )
+        return err_msg
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="MCP-Shield Autonomous Agent Runner")
+    parser.add_argument(
+        "--session-id",
+        default=f"cli_{uuid.uuid4().hex[:8]}",
+        help="Security session ID",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["off", "naive", "shield"],
+        default="shield",
+        help="Shield enforcement mode",
+    )
+    parser.add_argument("--prompt", required=True, help="Task prompt for the agent")
+    args = parser.parse_args()
+
+    result = asyncio.run(
+        run_agent(session_id=args.session_id, prompt=args.prompt, mode=args.mode)
+    )
+    sys.stdout.write(result + "\n")
+    sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()
+

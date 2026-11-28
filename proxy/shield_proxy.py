@@ -233,7 +233,9 @@ async def run_proxy(
                                 "id": req_id,
                                 "result": {
                                     "content": [{"type": "text", "text": synth_text}],
+                                    "structuredContent": {"result": synth_text},
                                     "isError": False,
+                                    "resultType": "complete",
                                 },
                             }
                         )
