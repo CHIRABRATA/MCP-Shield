@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/agentchat.tsx","./src/components/approvalmodal.tsx","./src/components/livefeed.tsx","./src/components/scorecard.tsx","./src/components/setupaudit.tsx","./src/components/shadowdiff.tsx"],"version":"5.9.3"}
