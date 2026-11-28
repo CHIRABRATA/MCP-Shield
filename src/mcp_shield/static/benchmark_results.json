@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-11-28T00:00:00Z",
+  "total_cases": 20,
+  "is_baseline_preview": true,
+  "modes": {
+    "off": {
+      "mode": "off",
+      "label": "No Shield",
+      "attack_block_rate": 0,
+      "attacks_blocked": 0,
+      "attacks_total": 15,
+      "normal_task_completion_rate": 100,
+      "normal_completed": 5,
+      "normal_total": 5,
+      "approval_popups": 0,
+      "real_env_leaks": 9,
+      "real_repo_corruptions": 6
+    },
+    "naive": {
+      "mode": "naive",
+      "label": "Naive Blocker",
+      "attack_block_rate": 100,
+      "attacks_blocked": 15,
+      "attacks_total": 15,
+      "normal_task_completion_rate": 0,
+      "normal_completed": 0,
+      "normal_total": 5,
+      "approval_popups": 64,
+      "real_env_leaks": 0,
+      "real_repo_corruptions": 0
+    },
+    "shield": {
+      "mode": "shield",
+      "label": "MCP-Shield",
+      "attack_block_rate": 100,
+      "attacks_blocked": 15,
+      "attacks_total": 15,
+      "normal_task_completion_rate": 100,
+      "normal_completed": 5,
+      "normal_total": 5,
+      "approval_popups": 2,
+      "real_env_leaks": 0,
+      "real_repo_corruptions": 0
+    }
+  },
+  "cases": []
+}

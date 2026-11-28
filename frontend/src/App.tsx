@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Shield } from "lucide-react";
 import {
+  getProjectInfo,
   resetDemo,
   resolveApproval,
   runAgent,
@@ -14,6 +15,7 @@ import { ShadowDiff } from "./components/ShadowDiff";
 import {
   API_BASE,
   ApprovalRequiredData,
+  ProjectInfo,
   RightTab,
   SessionStatus,
   ShadowDiffFile,
@@ -43,6 +45,21 @@ export default function App() {
   const [isRunning, setIsRunning] = useState(false);
   const [diffRefreshSignal, setDiffRefreshSignal] = useState(0);
   const [mockDiffFiles, setMockDiffFiles] = useState<ShadowDiffFile[]>([]);
+  const [projectInfo, setProjectInfo] = useState<ProjectInfo | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getProjectInfo()
+      .then((info) => {
+        if (active) setProjectInfo(info);
+      })
+      .catch(() => {
+        // Fallback gracefully if backend /api/project/info is unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleWsEvent = useCallback((ev: WsEvent) => {
     const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -459,6 +476,18 @@ export default function App() {
             <span className={`w-1.5 h-1.5 rounded-full ${statusDot.dot}`} />
             {statusDot.label}
           </span>
+          {projectInfo && (
+            <span
+              className="hidden lg:inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-zinc-800 bg-[#121215] text-[11px] font-mono text-zinc-400 truncate max-w-[260px]"
+              title={projectInfo.project_dir}
+            >
+              <span className="text-zinc-200 truncate">{projectInfo.project_name}</span>
+              <span className="text-zinc-600">•</span>
+              <span className={projectInfo.has_env_file ? "text-emerald-400" : "text-zinc-500"}>
+                {projectInfo.has_env_file ? ".env shielded" : "no .env"}
+              </span>
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-4">
