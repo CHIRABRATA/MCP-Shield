@@ -35,4 +35,3 @@ def process_order(items: list[dict], global_discount: float = 0.0) -> dict:
         "discount_amount": discount_amount,
         "effective_rate": effective_rate,
     }
-
