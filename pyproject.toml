@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "mcp-shield"
 version = "0.1.0"
 description = "Enterprise runtime security gateway, shadow isolation, and honeytoken framework for the Model Context Protocol (MCP)."
-readme = "TECH.md"
+readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
