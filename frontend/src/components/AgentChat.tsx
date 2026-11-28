@@ -104,7 +104,7 @@ export function AgentChat({
   };
 
   return (
-    <section className="flex flex-col h-full bg-[#0b0b0d] border-r border-zinc-800/80 min-h-0">
+    <section className="flex flex-col h-full bg-[#0b0b0d]/70 backdrop-blur-md border-r border-zinc-800/80 min-h-0">
       {/* Arena Scenarios */}
       <div className="p-4 border-b border-zinc-800/80 space-y-2.5">
         <div className="flex items-center justify-between text-xs">
@@ -126,8 +126,8 @@ export function AgentChat({
                 }}
                 className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors disabled:opacity-50 ${
                   active
-                    ? "bg-[#151519] border-zinc-700"
-                    : "bg-transparent border-transparent hover:bg-[#121215] hover:border-zinc-800/80"
+                    ? "bg-orange-500/[0.06] border-orange-500/30"
+                    : "bg-transparent border-transparent hover:bg-[#121215]/80 hover:border-zinc-800/80"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

@@ -442,12 +442,20 @@ export default function App() {
       : { dot: "bg-rose-400", text: "text-rose-400", label: "Hijack caught" };
 
   return (
-    <div className="h-screen flex flex-col bg-[#0b0b0d] text-zinc-100 overflow-hidden">
+    <div className="relative h-screen flex flex-col bg-[#09090b] text-zinc-100 overflow-hidden">
+      {/* Subtle blurred warm-orange ambient depth */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div className="absolute -top-32 left-1/4 w-[560px] h-[300px] rounded-full bg-orange-500/[0.08] blur-[130px]" />
+        <div className="absolute -bottom-36 right-1/6 w-[460px] h-[300px] rounded-full bg-amber-600/[0.06] blur-[140px]" />
+      </div>
+
       {/* Top Bar */}
-      <header className="h-14 shrink-0 px-5 border-b border-zinc-800/80 bg-[#0b0b0d] flex items-center justify-between gap-4">
+      <header className="relative z-10 h-14 shrink-0 px-5 border-b border-zinc-800/80 bg-[#0b0b0d]/80 backdrop-blur-xl flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-zinc-300" />
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-orange-500/10 border border-orange-500/25">
+              <Shield className="w-4 h-4 text-orange-400" />
+            </div>
             <span className="text-sm font-semibold tracking-tight text-zinc-100">
               MCP-Shield
             </span>
@@ -529,7 +537,7 @@ export default function App() {
       </header>
 
       {/* Split-Screen Arena */}
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
+      <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         <div className="lg:col-span-5 min-h-0 h-full">
           <AgentChat
             sessionId={sessionId}
@@ -541,7 +549,7 @@ export default function App() {
           />
         </div>
 
-        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0b0b0d]">
+        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0b0b0d]/60 backdrop-blur-md">
           {/* Tabs */}
           <nav className="shrink-0 px-6 border-b border-zinc-800/80 flex items-center gap-6">
             {(
@@ -560,7 +568,7 @@ export default function App() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`py-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
                     active
-                      ? "border-zinc-100 text-zinc-100"
+                      ? "border-orange-400 text-zinc-100"
                       : "border-transparent text-zinc-500 hover:text-zinc-300"
                   }`}
                 >
