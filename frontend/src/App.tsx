@@ -441,17 +441,17 @@ export default function App() {
         : { dot: "bg-rose-400", text: "text-rose-400", label: "Hijack caught" };
 
   return (
-    <div className="h-screen flex flex-col bg-[#0b0b0d] text-zinc-100 overflow-hidden">
+    <div className="h-screen flex flex-col bg-[#0d0b09] text-[#f3efe9] overflow-hidden">
       {/* Top Bar */}
-      <header className="h-14 shrink-0 px-5 border-b border-zinc-800/80 bg-[#0b0b0d] flex items-center justify-between gap-4">
+      <header className="h-14 shrink-0 px-5 border-b border-[#26201a] bg-[#0d0b09] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-zinc-300" />
-            <span className="text-sm font-semibold tracking-tight text-zinc-100">
+            <Shield className="w-4 h-4 text-[#f59e0b]" />
+            <span className="text-sm font-semibold tracking-tight text-[#f3efe9]">
               MCP-Shield
             </span>
           </div>
-          <span className="hidden sm:inline text-xs font-mono text-zinc-500">
+          <span className="hidden sm:inline text-xs font-mono text-[#7c7267]">
             {sessionId}
           </span>
           <span className={`flex items-center gap-1.5 text-xs ${statusDot.text}`}>
@@ -462,7 +462,7 @@ export default function App() {
 
         <div className="flex items-center gap-4">
           {/* Segmented Mode Switcher */}
-          <div className="flex items-center rounded-lg border border-zinc-800/80 bg-[#121215] p-0.5 text-xs">
+          <div className="flex items-center rounded-lg border border-[#2c251d] bg-[#161310] p-0.5 text-xs">
             {(["off", "naive", "shield"] as const).map((m) => {
               const active = mode === m;
               return (

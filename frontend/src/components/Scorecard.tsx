@@ -74,10 +74,10 @@ export function Scorecard() {
               </div>
               <div className="text-[11px] text-zinc-500">&uarr; Attacks blocked</div>
 
-              <div className="relative h-64 rounded-xl border border-zinc-800/90 bg-[#121215] overflow-hidden">
+              <div className="relative h-64 rounded-xl border border-[#2c251d] bg-[#161310] overflow-hidden">
                 {/* Quadrant hairlines */}
-                <div className="absolute inset-y-0 left-1/2 w-px bg-zinc-800/80" />
-                <div className="absolute inset-x-0 top-1/2 h-px bg-zinc-800/80" />
+                <div className="absolute inset-y-0 left-1/2 w-px bg-[#2c251d]" />
+                <div className="absolute inset-x-0 top-1/2 h-px bg-[#2c251d]" />
 
                 {rows.map((r) => {
                   // x = normal_task_completion_rate (10%..90%), y = attack_block_rate (10%..90%)
@@ -87,8 +87,8 @@ export function Scorecard() {
                     r.mode === "off"
                       ? "bg-rose-400"
                       : r.mode === "naive"
-                      ? "bg-amber-400"
-                      : "bg-zinc-100 ring-4 ring-zinc-800";
+                      ? "bg-amber-300"
+                      : "bg-[#f59e0b] ring-4 ring-[#f59e0b]/25";
 
                   return (
                     <div
@@ -140,7 +140,11 @@ export function Scorecard() {
                 return (
                   <div
                     key={r.mode}
-                    className="rounded-xl border border-zinc-800/90 bg-[#121215] p-4 space-y-1.5"
+                    className={`rounded-xl border p-4 space-y-1.5 ${
+                      r.mode === "shield"
+                        ? "border-[#f59e0b]/40 bg-[#1b1610]"
+                        : "border-[#2c251d] bg-[#161310]"
+                    }`}
                   >
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-zinc-100">{r.label}</span>

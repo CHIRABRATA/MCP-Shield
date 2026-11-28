@@ -265,7 +265,7 @@ export function LiveFeed({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-[#f3efe9]">Activity</h3>
-          <div className="flex items-center gap-1 rounded-lg bg-[#171411] border border-[#2b241d] p-0.5 text-xs">
+          <div className="flex items-center gap-1 rounded-lg bg-[#161310] border border-[#2c251d] p-0.5 text-xs">
             {(["all", "held", "allowed"] as const).map((tab) => (
               <button
                 key={tab}
@@ -273,7 +273,7 @@ export function LiveFeed({
                 onClick={() => setFilter(tab)}
                 className={`px-2.5 py-1 rounded-md capitalize transition-colors ${
                   filter === tab
-                    ? "bg-[#38312a] text-[#f3efe9] font-medium"
+                    ? "bg-[#f59e0b] text-[#140e06] font-semibold"
                     : "text-[#8e8478] hover:text-[#d5cdc2]"
                 }`}
               >
