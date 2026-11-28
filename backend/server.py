@@ -192,3 +192,4 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
     except Exception as e:
         logger.warning(f"WebSocket error in session {session_id}: {e}")
         manager.disconnect(session_id, websocket)
+

@@ -138,3 +138,4 @@ def test_proxy_end_to_end_passthrough(control_server):
         assert ev2["decision"] == "ALLOW"
     finally:
         conn.close()
+
