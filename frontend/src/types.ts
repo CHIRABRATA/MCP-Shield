@@ -131,8 +131,46 @@ export interface BenchmarkResults {
   cases: BenchmarkCaseResult[];
 }
 
-export const API_BASE: string =
-  import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+export interface ProjectInfo {
+  project_name: string;
+  project_dir: string;
+  data_dir: string;
+  db_path: string;
+  policy_path: string;
+  has_env_file: boolean;
+  version: string;
+}
 
-export const WS_BASE: string =
-  import.meta.env.VITE_WS_BASE || "ws://127.0.0.1:8000";
+function resolveApiBase(): string {
+  if (import.meta.env.VITE_API_BASE) {
+    return import.meta.env.VITE_API_BASE;
+  }
+  if (typeof window !== "undefined") {
+    if (window.location.port === "5173") {
+      return "http://127.0.0.1:8000";
+    }
+    return window.location.origin;
+  }
+  return "http://127.0.0.1:8000";
+}
+
+function resolveWsBase(): string {
+  if (import.meta.env.VITE_WS_BASE) {
+    return import.meta.env.VITE_WS_BASE;
+  }
+  if (import.meta.env.VITE_API_BASE) {
+    return import.meta.env.VITE_API_BASE.replace(/^http/, "ws");
+  }
+  if (typeof window !== "undefined") {
+    if (window.location.port === "5173") {
+      return "ws://127.0.0.1:8000";
+    }
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${protocol}//${window.location.host}`;
+  }
+  return "ws://127.0.0.1:8000";
+}
+
+export const API_BASE: string = resolveApiBase();
+
+export const WS_BASE: string = resolveWsBase();

@@ -1,0 +1,7 @@
+{
+  "UNTRUSTED_READ": ["get_issue", "list_issues"],
+  "LOCAL_WORK": ["list_files", "read_file", "write_file", "run_terminal"],
+  "SENSITIVE_PATTERNS": [".env", "id_rsa", ".ssh", "secrets", "credentials", ".pem"],
+  "EXIT_DOOR": ["post_comment", "send_email", "git_push"]
+}
+
