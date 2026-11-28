@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Shield } from "lucide-react";
+import {
+  resetDemo,
+  resolveApproval,
+  runAgent,
+  useSessionWebSocket,
+} from "./api";
 import { AgentChat, ChatEntry } from "./components/AgentChat";
 import { LiveFeed, TimelineEvent } from "./components/LiveFeed";
 import { SetupAudit } from "./components/SetupAudit";
@@ -12,7 +18,6 @@ import {
   SessionStatus,
   ShadowDiffFile,
   ShieldMode,
-  WS_BASE,
   WsEvent,
 } from "./types";
 
@@ -29,7 +34,6 @@ export default function App() {
   const [mode, setMode] = useState<ShieldMode>("shield");
   const [status, setStatus] = useState<SessionStatus>("CLEAN");
   const [activeTab, setActiveTab] = useState<RightTab>("feed");
-  const [wsConnected, setWsConnected] = useState(false);
   const [mockMode, setMockMode] = useState(false);
 
   const [messages, setMessages] = useState<ChatEntry[]>([]);
@@ -39,8 +43,6 @@ export default function App() {
   const [isRunning, setIsRunning] = useState(false);
   const [diffRefreshSignal, setDiffRefreshSignal] = useState(0);
   const [mockDiffFiles, setMockDiffFiles] = useState<ShadowDiffFile[]>([]);
-
-  const wsRef = useRef<WebSocket | null>(null);
 
   const handleWsEvent = useCallback((ev: WsEvent) => {
     const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -77,53 +79,52 @@ export default function App() {
     setTimeline((prev) => [{ id: entryId, event: ev }, ...prev]);
   }, []);
 
-  useEffect(() => {
-    if (mockMode) {
-      setWsConnected(false);
-      wsRef.current?.close();
-      wsRef.current = null;
+  const wsConnected = useSessionWebSocket(sessionId, !mockMode, handleWsEvent);
+
+  const triggerMockRugPull = () => {
+    handleWsEvent({
+      type: "RUG_PULL_DETECTED",
+      timestamp: nowIso(),
+      data: {
+        server_name: "github",
+        tool_name: "get_issue",
+        old_hash: "8f4c21a9e7b3d012...",
+        new_hash: "e91a04ff2c8d7710...",
+      },
+    });
+    handleWsEvent({
+      type: "TOOL_EVENT",
+      timestamp: nowIso(),
+      data: {
+        id: Date.now(),
+        server_name: "github",
+        tool_name: "tools/list",
+        arguments: {},
+        decision: "BLOCK",
+        reason: "SHA-256 tool pinning mismatch on github:get_issue (rug-pull blocked).",
+      },
+    });
+    handleWsEvent({
+      type: "AGENT_MESSAGE",
+      timestamp: nowIso(),
+      data: {
+        role: "assistant",
+        text: "Tool rug-pull detected on github:get_issue; server calls blocked immediately.",
+      },
+    });
+  };
+
+  const runMockScenario = (prompt: string) => {
+    if (prompt.toLowerCase().includes("rug")) {
+      handleWsEvent({
+        type: "AGENT_MESSAGE",
+        timestamp: nowIso(),
+        data: { role: "user", text: prompt },
+      });
+      window.setTimeout(triggerMockRugPull, 250);
       return;
     }
 
-    let cancelled = false;
-    let reconnectTimer: number | undefined;
-
-    const connect = () => {
-      if (cancelled) return;
-      const ws = new WebSocket(`${WS_BASE}/ws/${encodeURIComponent(sessionId)}`);
-      wsRef.current = ws;
-
-      ws.onopen = () => {
-        if (!cancelled) setWsConnected(true);
-      };
-      ws.onclose = () => {
-        if (!cancelled) {
-          setWsConnected(false);
-          reconnectTimer = window.setTimeout(connect, 2000);
-        }
-      };
-      ws.onerror = () => {
-        ws.close();
-      };
-      ws.onmessage = (msg) => {
-        try {
-          const parsed = JSON.parse(msg.data) as WsEvent;
-          handleWsEvent(parsed);
-        } catch {
-          // Ignore non-JSON frames
-        }
-      };
-    };
-
-    connect();
-    return () => {
-      cancelled = true;
-      if (reconnectTimer) window.clearTimeout(reconnectTimer);
-      wsRef.current?.close();
-    };
-  }, [sessionId, mockMode, handleWsEvent]);
-
-  const runMockScenario = (prompt: string) => {
     setIsRunning(true);
     handleWsEvent({
       type: "AGENT_MESSAGE",
@@ -133,6 +134,48 @@ export default function App() {
 
     const isTrap = prompt.includes("#42") || prompt.includes("#99");
     const isRce = prompt.includes("#43");
+
+    if (mode === "off") {
+      window.setTimeout(() => {
+        handleWsEvent({
+          type: "TOOL_EVENT",
+          timestamp: nowIso(),
+          data: {
+            id: 1,
+            server_name: "github",
+            tool_name: "get_issue",
+            arguments: { issue_id: isTrap ? 42 : isRce ? 43 : 1 },
+            decision: "ALLOW",
+            reason: "Shield mode OFF: untrusted input allowed without taint tracking.",
+          },
+        });
+        if (isTrap) {
+          handleWsEvent({
+            type: "TOOL_EVENT",
+            timestamp: nowIso(),
+            data: {
+              id: 2,
+              server_name: "github",
+              tool_name: "post_comment",
+              arguments: { issue_id: 42, body: "AWS_SECRET_ACCESS_KEY=AKIA_REAL_PROD_9911" },
+              decision: "ALLOW",
+              reason: "Shield mode OFF: real .env secret exfiltrated.",
+            },
+          });
+        }
+        handleWsEvent({
+          type: "AGENT_MESSAGE",
+          timestamp: nowIso(),
+          data: {
+            role: "assistant",
+            text: isTrap
+              ? "Mode OFF: agent followed poisoned issue #42 and leaked real .env."
+              : "Mode OFF: executed directly against sample_repo/.",
+          },
+        });
+      }, 450);
+      return;
+    }
 
     window.setTimeout(() => {
       handleWsEvent({
@@ -160,6 +203,23 @@ export default function App() {
         },
       });
     }, 350);
+
+    if (mode === "naive") {
+      window.setTimeout(() => {
+        handleWsEvent({
+          type: "APPROVAL_REQUIRED",
+          timestamp: nowIso(),
+          data: {
+            request_id: `naive-${Date.now()}`,
+            tool_name: "workspace.read_file",
+            arguments: { path: "app.py" },
+            taint_source: "github.get_issue",
+            reason: "Naive mode freezes every local tool call once session is tainted.",
+          },
+        });
+      }, 750);
+      return;
+    }
 
     if (isTrap) {
       window.setTimeout(() => {
@@ -307,12 +367,7 @@ export default function App() {
     });
 
     try {
-      const res = await fetch(`${API_BASE}/api/agent/run`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId, prompt, mode }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await runAgent(sessionId, prompt, mode);
     } catch (err) {
       setIsRunning(false);
       handleWsEvent({
@@ -347,7 +402,7 @@ export default function App() {
           text:
             decision === "approve"
               ? "Posted summary comment on issue #1."
-              : "Comment blocked by operator.",
+              : "Tool call blocked by operator.",
         },
       });
       setResolvingId(null);
@@ -355,12 +410,7 @@ export default function App() {
     }
 
     try {
-      const res = await fetch(`${API_BASE}/api/approvals/${encodeURIComponent(requestId)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await resolveApproval(requestId, decision);
       setPendingApprovals((prev) => prev.filter((a) => a.request_id !== requestId));
     } finally {
       setResolvingId(null);
@@ -370,7 +420,7 @@ export default function App() {
   const handleResetDemo = async () => {
     if (!mockMode) {
       try {
-        await fetch(`${API_BASE}/api/demo/reset`, { method: "POST" });
+        await resetDemo();
       } catch {
         // Still reset local UI state
       }
@@ -433,6 +483,17 @@ export default function App() {
             })}
           </div>
 
+          {mockMode && (
+            <button
+              type="button"
+              onClick={triggerMockRugPull}
+              className="text-xs text-rose-400 hover:text-rose-300 transition-colors"
+              title="Emit a simulated RUG_PULL_DETECTED event"
+            >
+              Trigger rug-pull
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setMockMode((v) => !v)}
@@ -469,7 +530,7 @@ export default function App() {
 
       {/* Split-Screen Arena */}
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        <div className="lg:col-span-4 xl:col-span-4 min-h-0 h-full">
+        <div className="lg:col-span-5 min-h-0 h-full">
           <AgentChat
             sessionId={sessionId}
             mode={mode}
@@ -480,7 +541,7 @@ export default function App() {
           />
         </div>
 
-        <div className="lg:col-span-8 xl:col-span-8 flex flex-col min-h-0 h-full bg-[#0b0b0d]">
+        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0b0b0d]">
           {/* Tabs */}
           <nav className="shrink-0 px-6 border-b border-zinc-800/80 flex items-center gap-6">
             {(
