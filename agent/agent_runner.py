@@ -152,14 +152,16 @@ async def run_agent(
             ):
                 for tool in listing.tools:
                     tool_map[tool.name] = mcp_client
+                    params_schema = dict(tool.input_schema) if tool.input_schema else {}
+                    params_schema.setdefault("type", "object")
+                    params_schema.setdefault("properties", {})
                     openai_tools.append(
                         {
                             "type": "function",
                             "function": {
                                 "name": tool.name,
                                 "description": tool.description or "",
-                                "parameters": tool.input_schema
-                                or {"type": "object", "properties": {}},
+                                "parameters": params_schema,
                             },
                         }
                     )
@@ -198,7 +200,7 @@ async def run_agent(
                                 "type": "function",
                                 "function": {
                                     "name": tc.function.name,
-                                    "arguments": tc.function.arguments,
+                                    "arguments": tc.function.arguments or "{}",
                                 },
                             }
                             for tc in tool_calls
@@ -211,10 +213,12 @@ async def run_agent(
                         raw_args = tc.function.arguments
                         try:
                             t_args = (
-                                json.loads(raw_args)
+                                json.loads(raw_args or "{}")
                                 if isinstance(raw_args, str)
                                 else (raw_args or {})
                             )
+                            if not isinstance(t_args, dict):
+                                t_args = {}
                         except json.JSONDecodeError:
                             t_args = {}
 
