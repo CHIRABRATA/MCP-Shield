@@ -55,7 +55,6 @@ export function LiveFeed({
 
   const step1Done = hasPrompt;
   const step2Tainted = Boolean(taintEv);
-  const step3Held = Boolean(honeyEv || trapEv || sandboxEv || pendingApprovals.length > 0);
   const step4Status = trapEv
     ? "Blocked"
     : exitToolEv
