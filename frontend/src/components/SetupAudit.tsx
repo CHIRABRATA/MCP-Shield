@@ -91,7 +91,7 @@ export function SetupAudit() {
             type="button"
             disabled={loading}
             onClick={runAudit}
-            className="px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold disabled:opacity-50 transition-colors"
+            className="px-4 py-2 rounded-lg bg-[#f59e0b] hover:bg-[#fbbf24] text-[#140e06] text-xs font-semibold disabled:opacity-50 transition-colors"
           >
             {loading ? "Auditing..." : "Run audit"}
           </button>

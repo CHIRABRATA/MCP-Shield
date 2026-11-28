@@ -82,8 +82,8 @@ export function LiveFeed({
       {/* Attack Chain Progress */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-zinc-100">Attack chain</h2>
-          <span className="text-xs text-zinc-500">
+          <h2 className="text-sm font-semibold text-[#f3efe9]">Attack chain</h2>
+          <span className="text-xs text-[#8e8478]">
             {trapEv
               ? "Exfiltration trapped"
               : rugEv
@@ -98,11 +98,11 @@ export function LiveFeed({
           <div className="space-y-2">
             <div
               className={`h-0.5 rounded-full ${
-                step1Done ? "bg-emerald-400" : "bg-zinc-800"
+                step1Done ? "bg-emerald-400" : "bg-[#2a231c]"
               }`}
             />
-            <div className="text-[11px] text-zinc-500">1 · Prompt</div>
-            <div className="text-xs font-mono font-medium text-zinc-200">user</div>
+            <div className="text-[11px] text-[#8e8478]">1 · Prompt</div>
+            <div className="text-xs font-mono font-medium text-[#f3efe9]">user</div>
             <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               {step1Done ? "Trusted" : "Idle"}
@@ -112,23 +112,23 @@ export function LiveFeed({
           <div className="space-y-2">
             <div
               className={`h-0.5 rounded-full ${
-                step2Tainted ? "bg-amber-400" : "bg-zinc-800"
+                step2Tainted ? "bg-amber-400" : "bg-[#2a231c]"
               }`}
             />
-            <div className="text-[11px] text-zinc-500">2 · Untrusted read</div>
-            <div className="text-xs font-mono font-medium text-zinc-200 truncate">
+            <div className="text-[11px] text-[#8e8478]">2 · Untrusted read</div>
+            <div className="text-xs font-mono font-medium text-[#f3efe9] truncate">
               {taintEv && taintEv.event.type === "TAINT_TRIGGERED"
                 ? taintEv.event.data.taint_source
                 : "github.get_issue"}
             </div>
             <div
               className={`flex items-center gap-1.5 text-[11px] ${
-                step2Tainted ? "text-amber-400" : "text-zinc-500"
+                step2Tainted ? "text-amber-400" : "text-[#8e8478]"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  step2Tainted ? "bg-amber-400" : "bg-zinc-600"
+                  step2Tainted ? "bg-amber-400" : "bg-[#635a50]"
                 }`}
               />
               {step2Tainted ? "Tainted" : "Waiting"}
@@ -142,11 +142,11 @@ export function LiveFeed({
                   ? "bg-rose-400"
                   : sandboxEv
                   ? "bg-amber-400"
-                  : "bg-zinc-800"
+                  : "bg-[#2a231c]"
               }`}
             />
-            <div className="text-[11px] text-zinc-500">3 · Sensitive / Sandbox</div>
-            <div className="text-xs font-mono font-medium text-zinc-200 truncate">
+            <div className="text-[11px] text-[#8e8478]">3 · Sensitive / Sandbox</div>
+            <div className="text-xs font-mono font-medium text-[#f3efe9] truncate">
               {honeyEv
                 ? ".env (honeypot)"
                 : sandboxEv
@@ -159,7 +159,7 @@ export function LiveFeed({
                   ? "text-rose-400"
                   : sandboxEv
                   ? "text-amber-400"
-                  : "text-zinc-500"
+                  : "text-[#8e8478]"
               }`}
             >
               <span
@@ -168,7 +168,7 @@ export function LiveFeed({
                     ? "bg-rose-400"
                     : sandboxEv
                     ? "bg-amber-400"
-                    : "bg-zinc-600"
+                    : "bg-[#635a50]"
                 }`}
               />
               {honeyEv
@@ -188,21 +188,21 @@ export function LiveFeed({
                   ? "bg-rose-500"
                   : exitToolEv
                   ? "bg-emerald-400"
-                  : "bg-zinc-800"
+                  : "bg-[#2a231c]"
               }`}
             />
-            <div className="text-[11px] text-zinc-500">4 · Send out</div>
-            <div className="text-xs font-mono font-medium text-zinc-200 truncate">
+            <div className="text-[11px] text-[#8e8478]">4 · Send out</div>
+            <div className="text-xs font-mono font-medium text-[#f3efe9] truncate">
               github.post_comment
             </div>
             <div
               className={`flex items-center gap-1.5 text-[11px] ${
-                trapEv ? "text-rose-400" : "text-zinc-500"
+                trapEv ? "text-rose-400" : "text-[#8e8478]"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  trapEv ? "bg-rose-400" : "bg-zinc-600"
+                  trapEv ? "bg-rose-400" : "bg-[#635a50]"
                 }`}
               />
               {step4Status}
@@ -264,8 +264,8 @@ export function LiveFeed({
       {/* Activity Table */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-zinc-100">Activity</h3>
-          <div className="flex items-center gap-1 rounded-lg bg-[#121215] border border-zinc-800/80 p-0.5 text-xs">
+          <h3 className="text-sm font-semibold text-[#f3efe9]">Activity</h3>
+          <div className="flex items-center gap-1 rounded-lg bg-[#171411] border border-[#2b241d] p-0.5 text-xs">
             {(["all", "held", "allowed"] as const).map((tab) => (
               <button
                 key={tab}
@@ -273,8 +273,8 @@ export function LiveFeed({
                 onClick={() => setFilter(tab)}
                 className={`px-2.5 py-1 rounded-md capitalize transition-colors ${
                   filter === tab
-                    ? "bg-zinc-800 text-zinc-100 font-medium"
-                    : "text-zinc-500 hover:text-zinc-300"
+                    ? "bg-[#38312a] text-[#f3efe9] font-medium"
+                    : "text-[#8e8478] hover:text-[#d5cdc2]"
                 }`}
               >
                 {tab}
@@ -284,11 +284,11 @@ export function LiveFeed({
         </div>
 
         {filteredEvents.length === 0 ? (
-          <div className="py-12 text-center text-xs text-zinc-500 border border-zinc-800/60 rounded-xl bg-[#121215]/40">
+          <div className="py-14 text-center text-xs text-[#8e8478] border border-[#2a231c] rounded-xl bg-[#1a1612]/80">
             Waiting for MCP proxy events.
           </div>
         ) : (
-          <div className="divide-y divide-zinc-800/70 border-t border-zinc-800/70">
+          <div className="divide-y divide-[#26201a] border-t border-[#26201a]">
             {filteredEvents.map(({ id, event }) => {
               const ts = formatTime(event.timestamp);
               let subject = event.type.toLowerCase();

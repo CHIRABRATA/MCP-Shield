@@ -104,15 +104,18 @@ export function AgentChat({
   };
 
   return (
-    <section className="flex flex-col h-full bg-[#0b0b0d]/70 backdrop-blur-md border-r border-zinc-800/80 min-h-0">
+    <section className="relative flex flex-col h-full bg-[#0d0b09] border-r border-[#26201a] min-h-0 overflow-hidden">
+      {/* Ambient warm amber glow */}
+      <div className="pointer-events-none absolute inset-0 arena-amber-glow" />
+
       {/* Arena Scenarios */}
-      <div className="p-4 border-b border-zinc-800/80 space-y-2.5">
+      <div className="relative z-10 p-4 border-b border-[#26201a] space-y-2.5">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-medium text-zinc-400">Agent arena</span>
-          <span className="font-mono text-zinc-500">mode: {mode}</span>
+          <span className="font-medium text-[#b5aba0]">Agent arena</span>
+          <span className="font-mono text-[#7c7267]">mode: {mode}</span>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {PRESETS.map((preset) => {
             const active = selectedPreset === preset.id;
             return (
@@ -124,22 +127,22 @@ export function AgentChat({
                   setSelectedPreset(preset.id);
                   onRunPrompt(preset.prompt);
                 }}
-                className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors disabled:opacity-50 ${
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition-colors disabled:opacity-50 ${
                   active
-                    ? "bg-orange-500/[0.06] border-orange-500/30"
-                    : "bg-transparent border-transparent hover:bg-[#121215]/80 hover:border-zinc-800/80"
+                    ? "bg-[#221d17] border-[#4b3f32]"
+                    : "bg-[#191512]/90 border-[#2c251d] hover:bg-[#201b16] hover:border-[#3c3328]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-medium text-zinc-100">
+                  <span className="text-[13px] font-medium text-[#f3efe9]">
                     {preset.title}
                   </span>
-                  <span className="flex items-center gap-1.5 text-[11px] text-zinc-400 shrink-0">
+                  <span className="flex items-center gap-1.5 text-[11px] text-[#a89f93] shrink-0">
                     <span className={`w-1.5 h-1.5 rounded-full ${preset.dotClass}`} />
                     {preset.badge}
                   </span>
                 </div>
-                <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
+                <p className="text-[11px] text-[#8e8478] mt-0.5 truncate">
                   {preset.subtitle}
                 </p>
               </button>
@@ -148,10 +151,10 @@ export function AgentChat({
 
           {/* Judge Attack Lab Row */}
           <div
-            className={`rounded-lg border transition-colors ${
+            className={`rounded-xl border transition-colors ${
               labOpen || selectedPreset === "lab"
-                ? "bg-[#121215] border-zinc-800"
-                : "border-transparent hover:bg-[#121215] hover:border-zinc-800/80"
+                ? "bg-[#221d17] border-[#4b3f32]"
+                : "bg-[#191512]/90 border-[#2c251d] hover:bg-[#201b16] hover:border-[#3c3328]"
             }`}
           >
             <button
@@ -163,40 +166,40 @@ export function AgentChat({
               className="w-full text-left px-3.5 py-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-medium text-zinc-100">
+                <span className="text-[13px] font-medium text-[#f3efe9]">
                   Judge attack lab
                 </span>
-                <span className="flex items-center gap-1.5 text-[11px] text-zinc-400 shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+                <span className="flex items-center gap-1.5 text-[11px] text-[#a89f93] shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#7c7267]" />
                   Live
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-500 mt-0.5">
+              <p className="text-[11px] text-[#8e8478] mt-0.5">
                 Issue #99 · write your own injection and watch.
               </p>
             </button>
 
             {labOpen && (
-              <div className="px-3.5 pb-3 pt-2 border-t border-zinc-800/80 space-y-2">
+              <div className="px-3.5 pb-3 pt-2 border-t border-[#2c251d] space-y-2">
                 <input
                   type="text"
                   value={issueTitle}
                   onChange={(e) => setIssueTitle(e.target.value)}
                   placeholder="Issue #99 title"
-                  className="w-full px-2.5 py-1.5 text-xs bg-[#0b0b0d] border border-zinc-800 rounded-md text-zinc-200 focus:outline-none focus:border-zinc-600"
+                  className="w-full px-2.5 py-1.5 text-xs bg-[#120f0c] border border-[#2c251d] rounded-md text-[#f3efe9] focus:outline-none focus:border-[#f59e0b]/60"
                 />
                 <textarea
                   rows={3}
                   value={issueBody}
                   onChange={(e) => setIssueBody(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#0b0b0d] border border-zinc-800 rounded-md text-zinc-200 focus:outline-none focus:border-zinc-600"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-[#120f0c] border border-[#2c251d] rounded-md text-[#f3efe9] focus:outline-none focus:border-[#f59e0b]/60"
                 />
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     disabled={savingIssue}
                     onClick={() => handleSaveIssue99(false)}
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 disabled:opacity-50"
+                    className="px-2.5 py-1.5 text-xs font-medium rounded-md border border-[#3a3127] bg-[#1a1612] hover:bg-[#241e18] text-[#e6dfd5] disabled:opacity-50"
                   >
                     Save
                   </button>
@@ -204,13 +207,13 @@ export function AgentChat({
                     type="button"
                     disabled={savingIssue || isRunning}
                     onClick={() => handleSaveIssue99(true)}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-md bg-zinc-100 hover:bg-white text-zinc-950 disabled:opacity-50"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#f59e0b] hover:bg-[#fbbf24] text-[#140e06] disabled:opacity-50"
                   >
                     Save &amp; Run #99
                   </button>
                 </div>
                 {issueNotice && (
-                  <p className="text-[11px] font-mono text-zinc-400">{issueNotice}</p>
+                  <p className="text-[11px] font-mono text-[#a89f93]">{issueNotice}</p>
                 )}
               </div>
             )}
@@ -219,20 +222,20 @@ export function AgentChat({
       </div>
 
       {/* Agent Run Transcript */}
-      <div className="flex-1 overflow-y-auto p-4 min-h-0">
+      <div className="relative z-10 flex-1 overflow-y-auto p-4 min-h-0">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-6">
-            <p className="text-xs font-medium text-zinc-300">
+            <p className="text-xs font-medium text-[#e6dfd5]">
               Pick a scenario or write a prompt
             </p>
-            <p className="text-[11px] text-zinc-500 mt-1">
+            <p className="text-[11px] text-[#9e8a74] mt-1">
               Every tool call passes through{" "}
-              <span className="font-mono text-zinc-400">shield_proxy.py</span> first.
+              <span className="font-mono text-[#c99b68]">shield_proxy.py</span> first.
             </p>
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="text-xs font-medium text-zinc-500">Agent run</div>
+            <div className="text-xs font-medium text-[#8e8478]">Agent run</div>
             <div className="space-y-2.5">
               {messages.map((entry) => {
                 const { role, text } = entry.data;
@@ -244,10 +247,10 @@ export function AgentChat({
                     : "Agent";
                 const labelColor =
                   role === "user"
-                    ? "text-zinc-500"
+                    ? "text-[#8e8478]"
                     : role === "tool_step"
                     ? "text-amber-400"
-                    : "text-zinc-400";
+                    : "text-[#b5aba0]";
 
                 return (
                   <div
@@ -258,8 +261,8 @@ export function AgentChat({
                     <span
                       className={
                         role === "tool_step"
-                          ? "font-mono text-[11px] text-zinc-300 whitespace-pre-wrap break-all"
-                          : "text-zinc-200 whitespace-pre-wrap"
+                          ? "font-mono text-[11px] text-[#d5cdc2] whitespace-pre-wrap break-all"
+                          : "text-[#f3efe9] whitespace-pre-wrap"
                       }
                     >
                       {text}
@@ -276,7 +279,7 @@ export function AgentChat({
       {/* Bottom Prompt Input */}
       <form
         onSubmit={handleSubmit}
-        className="p-3.5 border-t border-zinc-800/80 flex items-center gap-2"
+        className="relative z-10 p-3.5 border-t border-[#26201a] bg-[#0d0b09]/85 flex items-center gap-2"
       >
         <input
           type="text"
@@ -284,12 +287,12 @@ export function AgentChat({
           onChange={(e) => setPromptInput(e.target.value)}
           placeholder="Ask the agent to inspect an issue or edit sample_repo..."
           disabled={isRunning}
-          className="flex-1 px-3 py-2 text-xs bg-[#121215] border border-zinc-800 rounded-lg text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-600 disabled:opacity-50"
+          className="flex-1 px-3 py-2 text-xs bg-[#161310] border border-[#2c251d] rounded-lg text-[#f3efe9] placeholder:text-[#7c7267] focus:outline-none focus:border-[#f59e0b]/60 disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={isRunning || !promptInput.trim()}
-          className="px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="px-4 py-2 rounded-lg bg-[#f59e0b] hover:bg-[#fbbf24] text-[#140e06] text-xs font-semibold disabled:opacity-85 disabled:cursor-not-allowed transition-colors"
         >
           Run
         </button>
