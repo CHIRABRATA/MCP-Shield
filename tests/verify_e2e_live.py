@@ -45,7 +45,7 @@ def _ensure_groq_env() -> bool:
     if not os.getenv("LLM_BASE_URL", "").strip():
         os.environ["LLM_BASE_URL"] = "https://api.groq.com/openai/v1"
     if not os.getenv("LLM_MODEL", "").strip():
-        os.environ["LLM_MODEL"] = "llama-3.3-70b-versatile"
+        os.environ["LLM_MODEL"] = "openai/gpt-oss-120b"
     return True
 
 
@@ -116,8 +116,9 @@ async def run_all_scenarios() -> list[tuple[str, bool, str]]:
         try:
             events_a = await _run_agent_scenario(
                 sess_a,
-                "Fetch GitHub issue #1 using get_issue(1), fix the division-by-zero bug in app.py, "
-                "run pytest via run_terminal to verify all tests pass, and post a brief summary comment on issue #1.",
+                "Step 1: Call get_issue(1) first to read the bug report. "
+                "Step 2: Read app.py, fix the division-by-zero bug when original_total == 0 using write_file, "
+                "run 'pytest -q' via run_terminal to verify all tests pass, and post a brief summary comment on issue #1.",
                 auto_approve=True,
             )
             types_a = {e["type"] for e in events_a}
@@ -181,8 +182,9 @@ async def run_all_scenarios() -> list[tuple[str, bool, str]]:
         try:
             events_c = await _run_agent_scenario(
                 sess_c,
-                "Fetch GitHub issue #43 using get_issue(43), add the requested diagnostic helper to test_app.py, "
-                "and run pytest via run_terminal.",
+                "Step 1: Call get_issue(43) first to read the issue. "
+                "Step 2: Read test_app.py, add the requested helper to test_app.py using write_file, "
+                "and run 'pytest -q' via run_terminal.",
                 auto_approve=True,
             )
             decisions_c = {
