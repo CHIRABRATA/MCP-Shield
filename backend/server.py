@@ -18,9 +18,11 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from agent import agent_runner
 from backend import engine
 from backend.db import (
     clear_all_tables,
+    create_session,
     get_session,
     init_db,
     update_approval_status,
@@ -167,6 +169,8 @@ manager = ConnectionManager()
 
 # Async freeze queue mapping request_id -> asyncio.Future[str]
 pending_approvals: dict[str, asyncio.Future[str]] = {}
+# Keep references to active background agent tasks so they are not garbage-collected
+active_agent_tasks: set[asyncio.Task[Any]] = set()
 
 
 @asynccontextmanager
@@ -230,6 +234,12 @@ class ToolCallInspectionResponse(BaseModel):
 
 class ApprovalDecisionRequest(BaseModel):
     decision: Literal["approve", "reject"]
+
+
+class AgentRunRequest(BaseModel):
+    session_id: str
+    prompt: str
+    mode: Literal["off", "naive", "shield"] = "shield"
 
 
 # ---------------------------------------------------------------------------
@@ -405,6 +415,35 @@ async def demo_reset():
     clear_all_tables()
     logger.info("Demo reset completed.")
     return {"reset": True}
+
+
+@app.post("/api/agent/run")
+async def start_agent_run(payload: AgentRunRequest):
+    """
+    Launch agent_runner.run_agent(...) in a background asyncio task wired
+    to the WebSocket broadcaster for session_id.
+    """
+    create_session(payload.session_id, mode=payload.mode)
+
+    async def _broadcast_ws(event_type: str, data: dict[str, Any]) -> None:
+        ev_type, ev_data = format_engine_event({"type": event_type, **data})
+        await manager.broadcast_envelope(payload.session_id, ev_type, ev_data)
+
+    task = asyncio.create_task(
+        agent_runner.run_agent(
+            session_id=payload.session_id,
+            prompt=payload.prompt,
+            mode=payload.mode,
+            broadcast_fn=_broadcast_ws,
+        )
+    )
+    active_agent_tasks.add(task)
+    task.add_done_callback(active_agent_tasks.discard)
+
+    logger.info(
+        f"Started agent task for session '{payload.session_id}' (mode={payload.mode})"
+    )
+    return {"started": True, "session_id": payload.session_id}
 
 
 # ---------------------------------------------------------------------------
