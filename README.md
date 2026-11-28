@@ -9,7 +9,7 @@ MCP-Shield protects AI coding agents against indirect prompt injection, silent c
 ## Quickstart
 
 ```bash
-pip install mcp-shield
+pip install mcp-shield-proxy
 ```
 
 ### 1. Audit & Wrap Your Agent Config
