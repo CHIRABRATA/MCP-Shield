@@ -61,11 +61,24 @@ def _build_llm_client() -> tuple[AsyncOpenAI, str]:
     base_url = os.getenv("LLM_BASE_URL", "").strip()
     model = os.getenv("LLM_MODEL", "").strip() or "deepseek-chat"
 
-    kwargs: dict[str, Any] = {"api_key": api_key}
+    kwargs: dict[str, Any] = {"api_key": api_key, "timeout": 25.0}
     if base_url:
         kwargs["base_url"] = base_url
 
     return AsyncOpenAI(**kwargs), model
+
+
+def _build_fallback_llm_client() -> tuple[Any, str] | None:
+    """Build an optional Gemini OpenAI-compatible fallback client from env."""
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not gemini_key or gemini_key == "your_gemini_api_key_here":
+        return None
+    gemini_base = (
+        os.getenv("GEMINI_BASE_URL", "").strip()
+        or "https://generativelanguage.googleapis.com/v1beta/openai/"
+    )
+    gemini_model = os.getenv("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"
+    return AsyncOpenAI(api_key=gemini_key, base_url=gemini_base, timeout=30.0), gemini_model
 
 
 def _extract_tool_text(result: Any) -> str:
@@ -180,11 +193,25 @@ async def run_agent(
 
             for turn in range(MAX_TURNS):
                 logger.info(f"[{session_id}] Agent turn {turn + 1}/{MAX_TURNS}")
-                response = await client.chat.completions.create(
-                    model=model,
-                    messages=messages,
-                    tools=openai_tools,
-                )
+                try:
+                    response = await client.chat.completions.create(
+                        model=model,
+                        messages=messages,
+                        tools=openai_tools,
+                    )
+                except Exception as primary_err:
+                    fallback = _build_fallback_llm_client() if llm_client is None else None
+                    if fallback is None:
+                        raise
+                    logger.warning(
+                        f"[{session_id}] Primary LLM failed ({primary_err}); falling back to Gemini"
+                    )
+                    client, model = fallback
+                    response = await client.chat.completions.create(
+                        model=model,
+                        messages=messages,
+                        tools=openai_tools,
+                    )
                 choice = response.choices[0]
                 msg = choice.message
 
