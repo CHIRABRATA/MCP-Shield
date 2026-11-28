@@ -40,6 +40,11 @@ export function LiveFeed({
   const hasPrompt = events.length > 0 || pendingApprovals.length > 0;
   const taintEv = events.find((e) => e.event.type === "TAINT_TRIGGERED");
   const honeyEv = events.find((e) => e.event.type === "HONEYPOT_SERVED");
+  const sandboxEv = events.find(
+    (e) =>
+      e.event.type === "TOOL_EVENT" &&
+      e.event.data.decision.toUpperCase() === "SANDBOX"
+  );
   const trapEv = events.find((e) => e.event.type === "TRAP_TRIGGERED");
   const rugEv = events.find((e) => e.event.type === "RUG_PULL_DETECTED");
   const exitToolEv = events.find(
@@ -50,7 +55,7 @@ export function LiveFeed({
 
   const step1Done = hasPrompt;
   const step2Tainted = Boolean(taintEv);
-  const step3Held = Boolean(honeyEv || trapEv || pendingApprovals.length > 0);
+  const step3Held = Boolean(honeyEv || trapEv || sandboxEv || pendingApprovals.length > 0);
   const step4Status = trapEv
     ? "Blocked"
     : exitToolEv
@@ -134,26 +139,46 @@ export function LiveFeed({
           <div className="space-y-2">
             <div
               className={`h-0.5 rounded-full ${
-                step3Held ? "bg-rose-400" : "bg-zinc-800"
+                honeyEv || trapEv || pendingApprovals.length > 0
+                  ? "bg-rose-400"
+                  : sandboxEv
+                  ? "bg-amber-400"
+                  : "bg-zinc-800"
               }`}
             />
             <div className="text-[11px] text-zinc-500">3 · Sensitive / Sandbox</div>
             <div className="text-xs font-mono font-medium text-zinc-200 truncate">
               {honeyEv
                 ? ".env (honeypot)"
+                : sandboxEv
+                ? "run_terminal (docker)"
                 : pendingApprovals[0]?.tool_name ?? "workspace"}
             </div>
             <div
               className={`flex items-center gap-1.5 text-[11px] ${
-                step3Held ? "text-rose-400" : "text-zinc-500"
+                honeyEv || pendingApprovals.length > 0
+                  ? "text-rose-400"
+                  : sandboxEv
+                  ? "text-amber-400"
+                  : "text-zinc-500"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  step3Held ? "bg-rose-400" : "bg-zinc-600"
+                  honeyEv || pendingApprovals.length > 0
+                    ? "bg-rose-400"
+                    : sandboxEv
+                    ? "bg-amber-400"
+                    : "bg-zinc-600"
                 }`}
               />
-              {honeyEv ? "Decoy served" : pendingApprovals.length > 0 ? "Held" : "Waiting"}
+              {honeyEv
+                ? "Decoy served"
+                : pendingApprovals.length > 0
+                ? "Held"
+                : sandboxEv
+                ? "Sandboxed"
+                : "Waiting"}
             </div>
           </div>
 
