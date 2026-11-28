@@ -156,3 +156,57 @@ def test_audit_endpoint(isolated_routes: tuple[TestClient, Path, Path]) -> None:
     body = res.json()
     assert body["risk_level"] == "CRITICAL"
     assert "wrapped_snippet" in body
+
+
+def test_auditor_spec_mappings_and_cwd_preservation() -> None:
+    trifecta_mem = auditor.audit_config(
+        {
+            "mcpServers": {
+                "memory": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"], "cwd": "/app"},
+                "github": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-github"]},
+                "terminal": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-shell"]},
+            }
+        }
+    )
+    assert trifecta_mem["risk_level"] == "CRITICAL"
+    wrapped = json.loads(trifecta_mem["wrapped_snippet"])
+    assert wrapped["mcpServers"]["memory"]["cwd"] == "/app"
+
+    assert (
+        auditor.audit_config(
+            {
+                "mcpServers": {
+                    "reddit": {"command": "npx", "args": ["reddit-mcp"]},
+                    "terminal": {"command": "npx", "args": ["shell-mcp"]},
+                }
+            }
+        )["risk_level"]
+        == "MEDIUM"
+    )
+    assert (
+        auditor.audit_config(
+            {
+                "mcpServers": {
+                    "notion": {"command": "npx", "args": ["notion-mcp"]},
+                    "postgres": {"command": "npx", "args": ["postgres-mcp"]},
+                }
+            }
+        )["risk_level"]
+        == "LOW"
+    )
+    assert (
+        auditor.audit_config(
+            {"mcpServers": {"fetch": {"command": "uvx", "args": ["mcp-server-fetch"]}}}
+        )["risk_level"]
+        == "LOW"
+    )
+
+
+def test_malformed_issues_json_returns_empty_list(
+    isolated_routes: tuple[TestClient, Path, Path],
+) -> None:
+    client, _, issues_file = isolated_routes
+    issues_file.write_text("{corrupt json", encoding="utf-8")
+    res = client.get("/api/issues")
+    assert res.status_code == 200
+    assert res.json() == {"issues": []}

@@ -30,7 +30,10 @@ def _load_issues_raw() -> tuple[list[dict[str, Any]], bool]:
     """Return `(issues_list, wrapped_in_dict)` from `issues_store.json`."""
     if not ISSUES_STORE_PATH.exists():
         return ([], False)
-    raw = json.loads(ISSUES_STORE_PATH.read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(ISSUES_STORE_PATH.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return ([], False)
     if isinstance(raw, dict) and isinstance(raw.get("issues"), list):
         return (raw["issues"], True)
     if isinstance(raw, list):

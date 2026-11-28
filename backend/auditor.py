@@ -14,6 +14,7 @@ _UNTRUSTED_KEYWORDS: tuple[str, ...] = (
     "linear",
     "slack",
     "discord",
+    "reddit",
     "email",
     "gmail",
     "outlook",
@@ -23,7 +24,6 @@ _UNTRUSTED_KEYWORDS: tuple[str, ...] = (
     "playwright",
     "browser",
     "rss",
-    "notion",
     "confluence",
     "search",
 )
@@ -35,6 +35,8 @@ _PRIVATE_KEYWORDS: tuple[str, ...] = (
     "files",
     "repo",
     "git",
+    "memory",
+    "notion",
     "postgres",
     "postgresql",
     "sqlite",
@@ -74,7 +76,6 @@ _EGRESS_KEYWORDS: tuple[str, ...] = (
     "cmd",
     "powershell",
     "docker",
-    "fetch",
     "curl",
     "http",
     "webhook",
@@ -145,6 +146,8 @@ def _build_wrapped_snippet(container_key: str, servers: dict[str, dict[str, Any]
                 }
                 if isinstance(cfg.get("env"), dict):
                     new_cfg["env"] = cfg["env"]
+                if isinstance(cfg.get("cwd"), str):
+                    new_cfg["cwd"] = cfg["cwd"]
                 wrapped_servers[name] = new_cfg
         else:
             wrapped_servers[name] = dict(cfg)
