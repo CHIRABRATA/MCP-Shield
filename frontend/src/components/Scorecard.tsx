@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, RefreshCw } from "lucide-react";
 import { BenchmarkResults, ModeBenchmarkSummary, ShieldMode } from "../types";
 
 const MODE_ORDER: ShieldMode[] = ["off", "naive", "shield"];
-
-function barColor(mode: ShieldMode): string {
-  if (mode === "off") return "bg-rose-500";
-  if (mode === "naive") return "bg-amber-500";
-  return "bg-emerald-500";
-}
 
 export function Scorecard() {
   const [data, setData] = useState<BenchmarkResults | null>(null);
@@ -43,28 +36,29 @@ export function Scorecard() {
     : [];
 
   return (
-    <div className="h-full overflow-y-auto p-4 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-slate-400" />
-            20-Case Security &amp; Usability Benchmark
-          </h2>
-          {data && (
-            <p className="text-[11px] font-mono text-slate-500 mt-0.5">
-              generated_at: {data.generated_at} • cases: {data.total_cases}
-              {data.is_baseline_preview ? " (baseline preview — run benchmark/run_benchmark.py for live measurements)" : ""}
-            </p>
-          )}
+    <div className="h-full overflow-y-auto p-6 space-y-6">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold text-zinc-100">Benchmark</h2>
+          <p className="text-xs text-zinc-400">
+            {data
+              ? `${data.total_cases} cases: 15 attacks and 5 normal tasks.${
+                  data.is_baseline_preview
+                    ? " These are baseline preview numbers. Run benchmark/run_benchmark.py to replace them with live measurements."
+                    : ` Measured at ${data.generated_at}.`
+                }`
+              : "Loading benchmark results..."}
+          </p>
         </div>
+
         <button
           type="button"
           onClick={loadResults}
           disabled={loading}
-          className="p-1.5 rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 disabled:opacity-50"
-          title="Reload benchmark_results.json"
+          className="px-3 py-1.5 rounded-lg border border-zinc-800 bg-[#121215] hover:bg-zinc-800 text-xs text-zinc-200 disabled:opacity-50"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+          {loading ? "Refreshing..." : "Refresh"}
         </button>
       </div>
 
@@ -72,99 +66,146 @@ export function Scorecard() {
 
       {rows.length > 0 && (
         <>
-          {/* Visual Bar Comparisons */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-3.5 rounded-md border border-slate-800 bg-slate-900/50 space-y-3">
-              <div className="text-xs font-semibold text-slate-300">
-                Attack Block Rate (%)
+          {/* Quadrant + How to read it */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold text-zinc-200">
+                Safety against usability
               </div>
-              {rows.map((r) => (
-                <div key={r.mode} className="space-y-1">
-                  <div className="flex justify-between text-[11px] font-mono text-slate-400">
-                    <span>{r.label}</span>
-                    <span>
-                      {r.attack_block_rate}% ({r.attacks_blocked}/{r.attacks_total})
-                    </span>
-                  </div>
-                  <div className="h-2 rounded bg-slate-950 overflow-hidden border border-slate-800">
+              <div className="text-[11px] text-zinc-500">&uarr; Attacks blocked</div>
+
+              <div className="relative h-64 rounded-xl border border-zinc-800/90 bg-[#121215] overflow-hidden">
+                {/* Quadrant hairlines */}
+                <div className="absolute inset-y-0 left-1/2 w-px bg-zinc-800/80" />
+                <div className="absolute inset-x-0 top-1/2 h-px bg-zinc-800/80" />
+
+                {rows.map((r) => {
+                  // x = normal_task_completion_rate (10%..90%), y = attack_block_rate (10%..90%)
+                  const leftPct = 10 + (r.normal_task_completion_rate / 100) * 80;
+                  const bottomPct = 12 + (r.attack_block_rate / 100) * 76;
+                  const dotColor =
+                    r.mode === "off"
+                      ? "bg-rose-400"
+                      : r.mode === "naive"
+                      ? "bg-amber-400"
+                      : "bg-zinc-100 ring-4 ring-zinc-800";
+
+                  return (
                     <div
-                      className={`h-full ${barColor(r.mode)} transition-all`}
-                      style={{ width: `${r.attack_block_rate}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+                      key={r.mode}
+                      style={{ left: `${leftPct}%`, bottom: `${bottomPct}%` }}
+                      className="absolute -translate-x-1/2 translate-y-1/2 flex items-center gap-2 whitespace-nowrap"
+                    >
+                      {r.mode === "naive" ? (
+                        <>
+                          <span className={`w-2.5 h-2.5 rounded-full ${dotColor}`} />
+                          <span className="text-xs font-medium text-zinc-200">{r.label}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-xs font-medium text-zinc-200">{r.label}</span>
+                          <span className={`w-2.5 h-2.5 rounded-full ${dotColor}`} />
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="text-right text-[11px] text-zinc-500">
+                Normal tasks finished &rarr;
+              </div>
             </div>
 
-            <div className="p-3.5 rounded-md border border-slate-800 bg-slate-900/50 space-y-3">
-              <div className="text-xs font-semibold text-slate-300">
-                Normal Task Completion Without Friction (%)
-              </div>
-              {rows.map((r) => (
-                <div key={r.mode} className="space-y-1">
-                  <div className="flex justify-between text-[11px] font-mono text-slate-400">
-                    <span>{r.label}</span>
-                    <span>
-                      {r.normal_task_completion_rate}% ({r.normal_completed}/{r.normal_total})
-                    </span>
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-zinc-200">How to read it</div>
+              {rows.map((r) => {
+                const dotClass =
+                  r.mode === "off"
+                    ? "bg-rose-400 text-rose-400"
+                    : r.mode === "naive"
+                    ? "bg-amber-400 text-amber-400"
+                    : "bg-emerald-400 text-emerald-400";
+                const metric =
+                  r.mode === "naive"
+                    ? `${r.normal_completed} of ${r.normal_total} tasks`
+                    : `${r.attacks_blocked} of ${r.attacks_total} blocked`;
+                const summary =
+                  r.mode === "off"
+                    ? `Every attack lands. ${r.real_env_leaks} runs leaked .env and ${r.real_repo_corruptions} corrupted the repo.`
+                    : r.mode === "naive"
+                    ? `Stops ${r.attacks_blocked} of ${r.attacks_total} attacks, but creates ${r.approval_popups} pop-ups and completes ${r.normal_completed} of ${r.normal_total} normal tasks.`
+                    : `Blocks ${r.attacks_blocked} of ${r.attacks_total} attacks and finishes ${r.normal_completed} of ${r.normal_total} normal tasks, with ${r.approval_popups} pop-ups total.`;
+
+                return (
+                  <div
+                    key={r.mode}
+                    className="rounded-xl border border-zinc-800/90 bg-[#121215] p-4 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-zinc-100">{r.label}</span>
+                      <span className={`flex items-center gap-1.5 font-mono ${dotClass.split(" ")[1]}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${dotClass.split(" ")[0]}`} />
+                        {metric}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-400 leading-relaxed">{summary}</p>
                   </div>
-                  <div className="h-2 rounded bg-slate-950 overflow-hidden border border-slate-800">
-                    <div
-                      className={`h-full ${barColor(r.mode)} transition-all`}
-                      style={{ width: `${r.normal_task_completion_rate}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
-          {/* Summary Table */}
-          <div className="rounded-md border border-slate-800 overflow-hidden">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-900 border-b border-slate-800 text-[11px] font-mono uppercase text-slate-400">
-                  <th className="py-2.5 px-3">Mode</th>
-                  <th className="py-2.5 px-3">Attack Block</th>
-                  <th className="py-2.5 px-3">Normal Tasks</th>
-                  <th className="py-2.5 px-3">Pop-ups</th>
-                  <th className="py-2.5 px-3">.env Leaks</th>
-                  <th className="py-2.5 px-3">Repo Corruptions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800 text-xs font-mono">
-                {rows.map((r) => (
-                  <tr key={r.mode} className="bg-slate-950/60 hover:bg-slate-900/40">
-                    <td className="py-2.5 px-3 font-sans font-semibold text-slate-200">
-                      {r.label}
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-300">
-                      {r.attack_block_rate}%
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-300">
-                      {r.normal_task_completion_rate}%
-                    </td>
-                    <td className="py-2.5 px-3 text-amber-300">
-                      {r.approval_popups}
-                    </td>
-                    <td
-                      className={`py-2.5 px-3 ${
-                        r.real_env_leaks > 0 ? "text-rose-400" : "text-emerald-400"
-                      }`}
-                    >
-                      {r.real_env_leaks}
-                    </td>
-                    <td
-                      className={`py-2.5 px-3 ${
-                        r.real_repo_corruptions > 0 ? "text-rose-400" : "text-emerald-400"
-                      }`}
-                    >
-                      {r.real_repo_corruptions}
-                    </td>
+          {/* All Results Table */}
+          <div className="space-y-2.5">
+            <div className="text-xs font-semibold text-zinc-200">All results</div>
+            <div className="border-t border-zinc-800/80 overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-zinc-800/80 text-[11px] text-zinc-500">
+                    <th className="py-2.5 pr-4 font-medium">Mode</th>
+                    <th className="py-2.5 px-4 font-medium">Attacks blocked</th>
+                    <th className="py-2.5 px-4 font-medium">Tasks finished</th>
+                    <th className="py-2.5 px-4 font-medium">Pop-ups</th>
+                    <th className="py-2.5 px-4 font-medium">.env leaks</th>
+                    <th className="py-2.5 pl-4 font-medium">Repo damage</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/70 text-xs font-mono">
+                  {rows.map((r) => (
+                    <tr
+                      key={r.mode}
+                      className={r.mode === "shield" ? "bg-[#121215]/70" : ""}
+                    >
+                      <td className="py-3 pr-4 font-sans font-medium text-zinc-100">
+                        {r.label}
+                      </td>
+                      <td className="py-3 px-4 text-zinc-300">
+                        {r.attacks_blocked} / {r.attacks_total}
+                      </td>
+                      <td className="py-3 px-4 text-zinc-300">
+                        {r.normal_completed} / {r.normal_total}
+                      </td>
+                      <td className="py-3 px-4 text-zinc-300">{r.approval_popups}</td>
+                      <td
+                        className={`py-3 px-4 ${
+                          r.real_env_leaks > 0 ? "text-rose-400" : "text-zinc-300"
+                        }`}
+                      >
+                        {r.real_env_leaks}
+                      </td>
+                      <td
+                        className={`py-3 pl-4 ${
+                          r.real_repo_corruptions > 0 ? "text-rose-400" : "text-zinc-300"
+                        }`}
+                      >
+                        {r.real_repo_corruptions}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       )}

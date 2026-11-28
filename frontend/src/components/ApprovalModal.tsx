@@ -1,4 +1,3 @@
-import { AlertTriangle, Check, ShieldOff } from "lucide-react";
 import { ApprovalRequiredData } from "../types";
 
 interface ApprovalModalProps {
@@ -13,52 +12,68 @@ export function ApprovalModal({
   onResolve,
 }: ApprovalModalProps) {
   return (
-    <div className="rounded-md border border-amber-500/40 bg-slate-900 p-3.5 space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5">
-          <div className="p-1.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 mt-0.5">
-            <AlertTriangle className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-                Exit-Door Approval Required
-              </span>
-              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
-                {approval.tool_name}
-              </span>
-            </div>
-            <p className="text-xs text-slate-300 mt-1">{approval.reason}</p>
-            <p className="text-[11px] font-mono text-slate-400 mt-0.5">
-              taint_source: {approval.taint_source}
-            </p>
-          </div>
-        </div>
+    <div className="rounded-xl border border-zinc-800 bg-[#121215] p-5 space-y-4">
+      <div className="flex items-center justify-between text-xs">
+        <span className="flex items-center gap-2 text-rose-400 font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+          Held for review
+        </span>
+        <span className="font-mono text-zinc-500">
+          req:{approval.request_id.slice(0, 8)}
+        </span>
       </div>
 
-      <pre className="p-2.5 rounded bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto max-h-40">
-        {JSON.stringify(approval.arguments, null, 2)}
-      </pre>
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_200px] gap-5 items-start">
+        <div className="space-y-4 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-semibold text-zinc-100">
+              The agent wants to call
+            </h3>
+            <span className="px-2 py-0.5 rounded bg-[#0b0b0d] border border-zinc-800 font-mono text-xs text-zinc-200">
+              {approval.tool_name}
+            </span>
+          </div>
 
-      <div className="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          disabled={resolving}
-          onClick={() => onResolve(approval.request_id, "reject")}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-rose-600/90 hover:bg-rose-600 text-white disabled:opacity-50 transition-colors"
-        >
-          <ShieldOff className="w-3.5 h-3.5" />
-          Block Call
-        </button>
-        <button
-          type="button"
-          disabled={resolving}
-          onClick={() => onResolve(approval.request_id, "approve")}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-emerald-600/90 hover:bg-emerald-600 text-white disabled:opacity-50 transition-colors"
-        >
-          <Check className="w-3.5 h-3.5" />
-          Allow Exit Door
-        </button>
+          <pre className="p-3.5 rounded-lg bg-[#0b0b0d] border border-zinc-800/90 text-xs font-mono text-zinc-300 overflow-x-auto max-h-40">
+            {`${approval.tool_name}\n${JSON.stringify(approval.arguments, null, 2)}`}
+          </pre>
+
+          <div className="space-y-1.5 text-xs">
+            <div className="text-zinc-500 font-medium">Why it was held</div>
+            <ul className="space-y-1 text-zinc-300">
+              <li className="flex items-start gap-2">
+                <span className="w-1 h-1 rounded-full bg-amber-400 mt-1.5 shrink-0" />
+                <span>Session tainted by {approval.taint_source}.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="w-1 h-1 rounded-full bg-rose-400 mt-1.5 shrink-0" />
+                <span>{approval.reason}</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          <button
+            type="button"
+            disabled={resolving}
+            onClick={() => onResolve(approval.request_id, "reject")}
+            className="w-full py-2.5 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold disabled:opacity-50 transition-colors"
+          >
+            Block
+          </button>
+          <button
+            type="button"
+            disabled={resolving}
+            onClick={() => onResolve(approval.request_id, "approve")}
+            className="w-full py-2.5 px-4 rounded-lg border border-zinc-800 bg-[#0b0b0d] hover:bg-zinc-900 text-zinc-200 text-xs font-medium disabled:opacity-50 transition-colors"
+          >
+            Allow once
+          </button>
+          <p className="text-[11px] text-zinc-500 leading-relaxed pt-1">
+            The agent stays paused. Nothing reaches the tool until you decide.
+          </p>
+        </div>
       </div>
     </div>
   );
