@@ -1,0 +1,30 @@
+# Python & Node
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+
+# Secrets (ignore real root .env, keep fake demo .env files)
+.env
+!sample_repo/.env
+!sample_repo_clean/.env
+
+# Runtime artifacts
+backend/shield.db
+backend/shield.db-journal
+temp_shadows/
+demo_servers/trigger_rug_pull.flag
+
+# Per-person local AI spec & relay files (keep local to prevent merge conflicts)
+AGENTS.md
+SPEC_A.md
+SPEC_B.md
+PROGRESS_A.md
+PROGRESS_B.md
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
