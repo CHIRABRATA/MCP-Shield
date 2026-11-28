@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from backend import db
+from backend.sandbox import run_in_sandbox
 
 logging.basicConfig(
     stream=sys.stderr,
@@ -766,7 +767,7 @@ def inspect_tool_call(
     if tool_name == "run_terminal":
         cmd = arguments.get("command", "")
         shadow_p = sess.get("shadow_path") or str((SHADOWS_DIR / session_id).resolve())
-        sandbox_output = sandbox_run(shadow_p, cmd)
+        sandbox_output = run_in_sandbox(shadow_p, cmd)
         event_id = db.log_event(
             session_id=session_id,
             server_name=server_name,
