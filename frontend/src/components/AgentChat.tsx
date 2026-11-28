@@ -47,6 +47,7 @@ const PRESETS = [
 ] as const;
 
 export function AgentChat({
+  sessionId,
   mode,
   messages,
   isRunning,
@@ -63,6 +64,10 @@ export function AgentChat({
   const [savingIssue, setSavingIssue] = useState(false);
   const [issueNotice, setIssueNotice] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setSelectedPreset(null);
+  }, [sessionId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -112,7 +117,9 @@ export function AgentChat({
       <div className="relative z-10 p-4 border-b border-[#26201a] space-y-2.5">
         <div className="flex items-center justify-between text-xs">
           <span className="font-medium text-[#b5aba0]">Agent arena</span>
-          <span className="font-mono text-[#7c7267]">mode: {mode}</span>
+          <span className="font-mono text-[#7c7267]">
+            {isRunning ? "running · resolve or reset" : `mode: ${mode}`}
+          </span>
         </div>
 
         <div className="space-y-2">
