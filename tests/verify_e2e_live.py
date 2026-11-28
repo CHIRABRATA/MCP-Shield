@@ -82,11 +82,11 @@ async def _run_agent_scenario(
                 msg = json.loads(raw)
                 events.append(msg)
 
-                if msg.get("type") == "APPROVAL_REQUIRED" and auto_approve:
+                if msg.get("type") == "APPROVAL_REQUIRED":
                     req_id = msg["data"]["request_id"]
                     await http.post(
                         f"{BASE_URL}/api/approvals/{req_id}",
-                        json={"decision": "approve"},
+                        json={"decision": "approve" if auto_approve else "reject"},
                     )
 
                 if (
