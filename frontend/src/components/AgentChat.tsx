@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { API_BASE, AgentMessageData, ShieldMode } from "../types";
 
 export interface ChatEntry {
@@ -216,7 +217,7 @@ export function AgentChat({
                     onClick={() => handleSaveIssue99(true)}
                     className="px-3 py-1.5 text-xs font-semibold rounded-md bg-[#f59e0b] hover:bg-[#fbbf24] text-[#140e06] disabled:opacity-50"
                   >
-                    Save &amp; Run #99
+                    {isRunning ? "Running..." : "Save & Run #99"}
                   </button>
                 </div>
                 {issueNotice && (
@@ -277,6 +278,15 @@ export function AgentChat({
                   </div>
                 );
               })}
+              {isRunning && (
+                <div className="grid grid-cols-[54px_1fr] gap-3 text-xs leading-relaxed pt-1">
+                  <span className="font-medium text-[#f59e0b]">Shield</span>
+                  <span className="flex items-center gap-2 text-[#a89f93] font-mono text-[11px]">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#f59e0b]" />
+                    Waiting for agent &amp; MCP tool calls...
+                  </span>
+                </div>
+              )}
             </div>
             <div ref={bottomRef} />
           </div>

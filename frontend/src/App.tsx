@@ -48,10 +48,18 @@ export default function App() {
     const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
     if (ev.type === "AGENT_MESSAGE") {
-      setMessages((prev) => [
-        ...prev,
-        { id: entryId, timestamp: ev.timestamp, data: ev.data },
-      ]);
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (
+          last &&
+          last.data.role === "user" &&
+          ev.data.role === "user" &&
+          last.data.text === ev.data.text
+        ) {
+          return prev;
+        }
+        return [...prev, { id: entryId, timestamp: ev.timestamp, data: ev.data }];
+      });
       if (ev.data.role === "assistant") {
         setIsRunning(false);
       }
@@ -575,6 +583,7 @@ export default function App() {
                 events={timeline}
                 pendingApprovals={pendingApprovals}
                 resolvingId={resolvingId}
+                isRunning={isRunning}
                 onResolveApproval={handleResolveApproval}
               />
             )}

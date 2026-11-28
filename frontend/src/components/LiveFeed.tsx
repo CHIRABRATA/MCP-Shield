@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { ApprovalRequiredData, WsEvent } from "../types";
 import { ApprovalModal } from "./ApprovalModal";
 
@@ -11,6 +12,7 @@ interface LiveFeedProps {
   events: TimelineEvent[];
   pendingApprovals: ApprovalRequiredData[];
   resolvingId: string | null;
+  isRunning?: boolean;
   onResolveApproval: (requestId: string, decision: "approve" | "reject") => void;
 }
 
@@ -33,6 +35,7 @@ export function LiveFeed({
   events,
   pendingApprovals,
   resolvingId,
+  isRunning = false,
   onResolveApproval,
 }: LiveFeedProps) {
   const [filter, setFilter] = useState<ActivityFilter>("all");
@@ -284,8 +287,15 @@ export function LiveFeed({
         </div>
 
         {filteredEvents.length === 0 ? (
-          <div className="py-14 text-center text-xs text-[#8e8478] border border-[#2a231c] rounded-xl bg-[#1a1612]/80">
-            Waiting for MCP proxy events.
+          <div className="py-14 text-center text-xs text-[#8e8478] border border-[#2a231c] rounded-xl bg-[#1a1612]/80 flex items-center justify-center gap-2">
+            {isRunning ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#f59e0b]" />
+                <span className="text-[#c8bfb3]">Starting MCP proxy &amp; running agent...</span>
+              </>
+            ) : (
+              "Waiting for MCP proxy events."
+            )}
           </div>
         ) : (
           <div className="divide-y divide-[#26201a] border-t border-[#26201a]">
