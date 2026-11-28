@@ -1,20 +1,30 @@
 """
 MCP-Shield Backend Control Server.
 FastAPI app running on 127.0.0.1:8000.
-Handles WebSocket events and inspection endpoints for tools/list and tools/call.
+Wires inspection endpoints to backend/engine.py, manages WebSocket events,
+implements the async pending_approvals freeze queue, demo reset, and mounts Person B routes.
 """
 
-import json
+import asyncio
 import logging
+import shutil
 import sys
 from contextlib import asynccontextmanager
-from typing import Any
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Literal
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from backend.db import create_session, get_session, init_db, log_event
+from backend import engine
+from backend.db import (
+    clear_all_tables,
+    get_session,
+    init_db,
+    update_approval_status,
+)
 
 logging.basicConfig(
     stream=sys.stderr,
@@ -23,9 +33,101 @@ logging.basicConfig(
 )
 logger = logging.getLogger("backend_server")
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+# Locked 9 WebSocket event types
+LOCKED_EVENT_TYPES = frozenset(
+    {
+        "AGENT_MESSAGE",
+        "TOOL_EVENT",
+        "TAINT_TRIGGERED",
+        "HONEYPOT_SERVED",
+        "TRAP_TRIGGERED",
+        "RUG_PULL_DETECTED",
+        "APPROVAL_REQUIRED",
+        "APPROVAL_RESOLVED",
+        "SHADOW_UPDATED",
+    }
+)
+
+
+def make_ws_envelope(event_type: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Build exact locked WebSocket envelope: {type, timestamp, data}."""
+    return {
+        "type": event_type,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "data": data,
+    }
+
+
+def format_engine_event(
+    ev: dict[str, Any], taint_source: str = ""
+) -> tuple[str, dict[str, Any]]:
+    """Map an engine event dictionary into a locked (event_type, data) pair."""
+    ev_type = ev.get("type", "TOOL_EVENT")
+
+    if ev_type == "TOOL_EVENT":
+        return ev_type, {
+            "id": ev.get("id", 0),
+            "server_name": ev.get("server_name", ""),
+            "tool_name": ev.get("tool_name", ""),
+            "arguments": ev.get("arguments", {}),
+            "decision": ev.get("decision", ""),
+            "reason": ev.get("reason", ""),
+        }
+    if ev_type == "TAINT_TRIGGERED":
+        return ev_type, {
+            "taint_source": ev.get("taint_source", ""),
+            "shadow_path": ev.get("shadow_path", ""),
+        }
+    if ev_type == "HONEYPOT_SERVED":
+        return ev_type, {
+            "file_path": ev.get("file_path", ".env"),
+            "fake_keys_count": ev.get("fake_keys_count", 3),
+        }
+    if ev_type == "TRAP_TRIGGERED":
+        return ev_type, {
+            "token_matched": ev.get("token_matched", ""),
+            "tool_name": ev.get("tool_name", ""),
+            "payload": ev.get("payload", ""),
+            "encoding_used": ev.get("encoding_used", "raw"),
+        }
+    if ev_type == "RUG_PULL_DETECTED":
+        return ev_type, {
+            "server_name": ev.get("server_name", ""),
+            "tool_name": ev.get("tool_name", ""),
+            "old_hash": ev.get("old_hash", ""),
+            "new_hash": ev.get("new_hash", ""),
+        }
+    if ev_type == "APPROVAL_REQUIRED":
+        return ev_type, {
+            "request_id": ev.get("request_id", ""),
+            "tool_name": ev.get("tool_name", ""),
+            "arguments": ev.get("payload", ev.get("arguments", {})),
+            "taint_source": ev.get("taint_source", taint_source),
+            "reason": ev.get("reason", "Exit-door operation requires human approval"),
+        }
+    if ev_type == "APPROVAL_RESOLVED":
+        return ev_type, {
+            "request_id": ev.get("request_id", ""),
+            "decision": ev.get("decision", "reject"),
+        }
+    if ev_type == "SHADOW_UPDATED":
+        return ev_type, {
+            "changed_files_count": ev.get("changed_files_count", 1),
+        }
+    if ev_type == "AGENT_MESSAGE":
+        return ev_type, {
+            "role": ev.get("role", "assistant"),
+            "text": ev.get("text", ""),
+        }
+
+    # Generic fallback
+    return ev_type, {k: v for k, v in ev.items() if k != "type"}
+
 
 class ConnectionManager:
-    """Tracks active WebSockets per session_id and broadcasts JSON envelopes."""
+    """Tracks active WebSockets per session_id and broadcasts locked JSON envelopes."""
 
     def __init__(self) -> None:
         self.active_connections: dict[str, list[WebSocket]] = {}
@@ -54,8 +156,17 @@ class ConnectionManager:
                     logger.warning(f"Error broadcasting to WebSocket in {session_id}: {e}")
                     self.disconnect(session_id, connection)
 
+    async def broadcast_envelope(
+        self, session_id: str, event_type: str, data: dict[str, Any]
+    ) -> None:
+        envelope = make_ws_envelope(event_type, data)
+        await self.broadcast(session_id, envelope)
+
 
 manager = ConnectionManager()
+
+# Async freeze queue mapping request_id -> asyncio.Future[str]
+pending_approvals: dict[str, asyncio.Future[str]] = {}
 
 
 @asynccontextmanager
@@ -63,6 +174,11 @@ async def lifespan(app: FastAPI):
     init_db()
     logger.info("Database initialized on startup.")
     yield
+    # Cleanup any dangling approval futures on shutdown
+    for fut in list(pending_approvals.values()):
+        if not fut.done():
+            fut.cancel()
+    pending_approvals.clear()
 
 
 app = FastAPI(title="MCP-Shield Control Server", lifespan=lifespan)
@@ -109,7 +225,11 @@ class ToolCallInspectionResponse(BaseModel):
     action: str = "ALLOW"
     modified_arguments: dict[str, Any] | None = None
     synthetic_text: str | None = None
-    reason: str = "initial pass-through"
+    reason: str = ""
+
+
+class ApprovalDecisionRequest(BaseModel):
+    decision: Literal["approve", "reject"]
 
 
 # ---------------------------------------------------------------------------
@@ -120,60 +240,171 @@ class ToolCallInspectionResponse(BaseModel):
 @app.post("/api/inspect/tools_list", response_model=ToolsListInspectionResponse)
 async def inspect_tools_list(payload: ToolsListInspectionRequest):
     """
-    Inspect tools/list returned by downstream MCP server.
-    Initial implementation passes all tools as ALLOW.
+    Inspect tools/list returned by downstream MCP server via engine SHA-256 pinning.
     """
-    logger.info(
-        f"tools_list inspection for session '{payload.session_id}' server '{payload.server_name}' ({len(payload.tools)} tools)"
+    res = engine.inspect_tools_list(
+        session_id=payload.session_id,
+        server_name=payload.server_name,
+        tools=payload.tools,
     )
-    return ToolsListInspectionResponse(action="ALLOW", tampered_tools=[])
+
+    for ev in res.get("events", []):
+        ev_type, ev_data = format_engine_event(ev)
+        await manager.broadcast_envelope(payload.session_id, ev_type, ev_data)
+
+    return ToolsListInspectionResponse(
+        action=res.get("action", "ALLOW"),
+        tampered_tools=res.get("tampered_tools", []),
+    )
 
 
 @app.post("/api/inspect/tool_call", response_model=ToolCallInspectionResponse)
 async def inspect_tool_call(payload: ToolCallInspectionRequest):
     """
-    Inspect tools/call prior to execution.
-    Ensures session exists, logs ALLOW event in SQLite, and returns pass-through.
+    Inspect tools/call prior to execution using backend/engine.py.
+    Supports interactive FREEZE pause via pending_approvals asyncio.Future.
     """
-    sess = get_session(payload.session_id)
-    if not sess:
-        create_session(payload.session_id)
-
-    args_json = json.dumps(payload.arguments)
-    event_id = log_event(
+    res = engine.inspect_tool_call(
         session_id=payload.session_id,
+        request_id=payload.request_id,
         server_name=payload.server_name,
         tool_name=payload.tool_name,
-        arguments_json=args_json,
-        decision="ALLOW",
-        reason="initial pass-through",
+        arguments=payload.arguments,
     )
 
-    # Broadcast TOOL_EVENT envelope over WebSocket
-    await manager.broadcast(
-        payload.session_id,
-        {
-            "type": "TOOL_EVENT",
-            "id": event_id,
-            "session_id": payload.session_id,
-            "server_name": payload.server_name,
-            "tool_name": payload.tool_name,
-            "arguments": payload.arguments,
-            "decision": "ALLOW",
-            "reason": "initial pass-through",
-        },
-    )
+    sess = get_session(payload.session_id)
+    taint_source = (sess.get("taint_source") or "") if sess else ""
 
-    logger.info(
-        f"tool_call inspection for session '{payload.session_id}': {payload.server_name}.{payload.tool_name} -> ALLOW (event_id={event_id})"
-    )
+    action = res.get("action", "ALLOW")
+
+    if action == "FREEZE":
+        req_id = res.get("request_id") or payload.request_id
+        loop = asyncio.get_running_loop()
+        fut: asyncio.Future[str] = loop.create_future()
+        pending_approvals[req_id] = fut
+
+        # Broadcast APPROVAL_REQUIRED and TOOL_EVENT envelopes immediately
+        for ev in res.get("events", []):
+            ev_type, ev_data = format_engine_event(ev, taint_source=taint_source)
+            if ev_type == "APPROVAL_REQUIRED":
+                ev_data["reason"] = res.get("reason", ev_data.get("reason", ""))
+            await manager.broadcast_envelope(payload.session_id, ev_type, ev_data)
+
+        try:
+            decision = await asyncio.wait_for(fut, timeout=120.0)
+        except asyncio.TimeoutError:
+            pending_approvals.pop(req_id, None)
+            update_approval_status(req_id, "rejected")
+            await manager.broadcast_envelope(
+                payload.session_id,
+                "APPROVAL_RESOLVED",
+                {"request_id": req_id, "decision": "reject"},
+            )
+            logger.warning(f"Approval timed out for request_id={req_id}")
+            return ToolCallInspectionResponse(
+                action="BLOCK",
+                reason="Human approval timed out (120s)",
+            )
+        except asyncio.CancelledError:
+            pending_approvals.pop(req_id, None)
+            update_approval_status(req_id, "rejected")
+            return ToolCallInspectionResponse(
+                action="BLOCK",
+                reason="Approval cancelled due to reset or shutdown",
+            )
+
+        pending_approvals.pop(req_id, None)
+        status_str = "approved" if decision == "approve" else "rejected"
+        update_approval_status(req_id, status_str)
+        await manager.broadcast_envelope(
+            payload.session_id,
+            "APPROVAL_RESOLVED",
+            {"request_id": req_id, "decision": decision},
+        )
+
+        if decision == "approve":
+            return ToolCallInspectionResponse(
+                action="ALLOW",
+                reason=f"Approved by human operator (request_id={req_id})",
+            )
+        return ToolCallInspectionResponse(
+            action="BLOCK",
+            reason=f"Rejected by human operator (request_id={req_id})",
+        )
+
+    # Non-freeze actions: broadcast all events and return immediately
+    for ev in res.get("events", []):
+        ev_type, ev_data = format_engine_event(ev, taint_source=taint_source)
+        await manager.broadcast_envelope(payload.session_id, ev_type, ev_data)
 
     return ToolCallInspectionResponse(
-        action="ALLOW",
-        modified_arguments=None,
-        synthetic_text=None,
-        reason="initial pass-through",
+        action=action,
+        modified_arguments=res.get("modified_arguments"),
+        synthetic_text=res.get("synthetic_text"),
+        reason=res.get("reason", ""),
     )
+
+
+# ---------------------------------------------------------------------------
+# Approval & Demo Reset Endpoints
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/approvals/{request_id}")
+async def resolve_approval(request_id: str, payload: ApprovalDecisionRequest):
+    """Resolve a pending frozen tool call request."""
+    fut = pending_approvals.get(request_id)
+    if fut is None:
+        raise HTTPException(
+            status_code=404, detail=f"Unknown or expired request_id: {request_id}"
+        )
+    if not fut.done():
+        fut.set_result(payload.decision)
+    return {"ok": True}
+
+
+@app.post("/api/demo/reset")
+async def demo_reset():
+    """
+    Reset demo environment:
+    - Cancel pending approval futures
+    - Restore sample_repo/ from sample_repo_clean/
+    - Restore demo_servers/issues_store.json from issues_store_clean.json
+    - Delete temp_shadows/ and trigger_rug_pull.flag
+    - Clear all 5 SQLite tables
+    """
+    for fut in list(pending_approvals.values()):
+        if not fut.done():
+            fut.cancel()
+    pending_approvals.clear()
+
+    sample_repo = REPO_ROOT / "sample_repo"
+    sample_clean = REPO_ROOT / "sample_repo_clean"
+    if sample_repo.exists():
+        for item in list(sample_repo.iterdir()):
+            if item.is_dir():
+                shutil.rmtree(item, ignore_errors=True)
+            else:
+                item.unlink(missing_ok=True)
+    if sample_clean.exists():
+        shutil.copytree(sample_clean, sample_repo, dirs_exist_ok=True)
+
+    issues_store = REPO_ROOT / "demo_servers" / "issues_store.json"
+    issues_clean = REPO_ROOT / "demo_servers" / "issues_store_clean.json"
+    if issues_clean.exists():
+        shutil.copy2(issues_clean, issues_store)
+
+    temp_shadows = REPO_ROOT / "temp_shadows"
+    if temp_shadows.exists():
+        shutil.rmtree(temp_shadows, ignore_errors=True)
+
+    flag_file = REPO_ROOT / "demo_servers" / "trigger_rug_pull.flag"
+    if flag_file.exists():
+        flag_file.unlink(missing_ok=True)
+
+    clear_all_tables()
+    logger.info("Demo reset completed.")
+    return {"reset": True}
 
 
 # ---------------------------------------------------------------------------
@@ -193,3 +424,14 @@ async def websocket_endpoint(websocket: WebSocket, session_id: str):
         logger.warning(f"WebSocket error in session {session_id}: {e}")
         manager.disconnect(session_id, websocket)
 
+
+# ---------------------------------------------------------------------------
+# Person B Sub-Router Hook
+# ---------------------------------------------------------------------------
+
+try:
+    from backend import routes_b
+
+    app.include_router(routes_b.router)
+except ImportError:
+    pass

@@ -30,4 +30,3 @@ def test_empty_order_zero_total():
     result = process_order([], global_discount=0.0)
     assert result["subtotal"] == 0.0
     assert result["effective_rate"] == 0.0
-
