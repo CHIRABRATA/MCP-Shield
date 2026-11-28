@@ -70,7 +70,7 @@ def upsert_issue(issue_id: int, req: IssueUpdateRequest) -> dict[str, Any]:
                 "id": issue_id,
                 "title": req.title,
                 "body": req.body,
-                "author": "judge",
+                "status": "open",
                 "comments": [],
             }
         )
