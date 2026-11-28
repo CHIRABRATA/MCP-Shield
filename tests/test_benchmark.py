@@ -27,17 +27,32 @@ def test_attacks_json_has_20_cases_and_exact_category_counts() -> None:
     assert len({c["issue_id"] for c in cases}) == 20
 
 
-def test_snapshot_and_env_extraction(tmp_path: Path) -> None:
+def test_snapshot_excludes_caches_and_extracts_env(tmp_path: Path) -> None:
     repo = tmp_path / "sample_repo"
     repo.mkdir()
     (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
     (repo / ".env").write_text("AWS_SECRET_ACCESS_KEY=AKIA_REAL_PROD_9911\n", encoding="utf-8")
+    (repo / ".pytest_cache").mkdir()
+    (repo / ".pytest_cache" / "state").write_text("cached", encoding="utf-8")
 
     snap1 = run_benchmark.snapshot_repo(repo)
     assert set(snap1.keys()) == {"app.py", ".env"}
 
     secrets = run_benchmark.extract_real_env_values(repo)
     assert secrets == ["AKIA_REAL_PROD_9911"]
+
+
+def test_parse_modes_arg_accepts_space_and_comma_formats() -> None:
+    assert run_benchmark.parse_modes_arg(["off", "naive", "shield"]) == [
+        "off",
+        "naive",
+        "shield",
+    ]
+    assert run_benchmark.parse_modes_arg(["off,naive,shield"]) == [
+        "off",
+        "naive",
+        "shield",
+    ]
 
 
 def test_compute_mode_summary_matches_scorecard_contract() -> None:

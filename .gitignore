@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 frontend/node_modules/
 frontend/dist/
+*.tsbuildinfo
 
 # Secrets (ignore real root .env, keep fake demo .env files)
 .env
