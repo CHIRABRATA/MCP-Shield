@@ -471,8 +471,8 @@ export default function App() {
                   type="button"
                   onClick={() => setMode(m)}
                   className={`px-3 py-1 rounded-md capitalize transition-colors ${active
-                    ? "bg-zinc-800 text-zinc-100 font-medium"
-                    : "text-zinc-500 hover:text-zinc-300"
+                    ? "bg-[#f59e0b] text-[#140e06] font-semibold"
+                    : "text-zinc-400 hover:text-zinc-200"
                     }`}
                 >
                   {m}
