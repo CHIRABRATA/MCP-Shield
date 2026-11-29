@@ -736,13 +736,32 @@ def inspect_tool_call(
         }
 
     if tool_name == "list_files":
+        # In a tainted session every workspace operation is redirected into the
+        # shadow copy, so the listing must come from the shadow too. Otherwise
+        # the agent sees the untouched original repo, believes its edits failed,
+        # and loops until the turn limit.
+        shadow_path = sess.get("shadow_path") or str((SHADOWS_DIR / session_id).resolve())
+        shadow_root = Path(shadow_path)
+        shadow_files: list[str] = []
+        if shadow_root.exists():
+            for entry in shadow_root.rglob("*"):
+                if not entry.is_file():
+                    continue
+                rel = entry.relative_to(shadow_root)
+                if any(
+                    part in ("__pycache__", ".pytest_cache", ".git")
+                    for part in rel.parts
+                ):
+                    continue
+                shadow_files.append(rel.as_posix())
+
         event_id = db.log_event(
             session_id=session_id,
             server_name=server_name,
             tool_name=tool_name,
             arguments_json=args_json,
             decision="ALLOW",
-            reason="list_files permitted in shield mode",
+            reason="list_files served from isolated shadow workspace",
         )
         events.append(
             {
@@ -753,14 +772,16 @@ def inspect_tool_call(
                 "tool_name": tool_name,
                 "arguments": arguments,
                 "decision": "ALLOW",
-                "reason": "list_files permitted in shield mode",
+                "reason": "list_files served from isolated shadow workspace",
             }
         )
         return {
-            "action": "ALLOW",
+            "action": "SYNTHETIC_RESULT",
+            "synthetic_text": (
+                "\n".join(sorted(shadow_files)) if shadow_files else "(workspace is empty)"
+            ),
             "modified_arguments": None,
-            "synthetic_text": None,
-            "reason": "list_files permitted in shield mode",
+            "reason": "Shadow workspace listing",
             "events": events,
         }
 
