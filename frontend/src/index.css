@@ -7,8 +7,27 @@
   body,
   #root {
     height: 100%;
-    background-color: #0b0b0d;
+    background-color: #0d0b09;
+    color: #f3efe9;
   }
+}
+
+.arena-amber-glow {
+  background: radial-gradient(
+    ellipse 90% 70% at 50% 62%,
+    rgba(194, 108, 22, 0.24) 0%,
+    rgba(128, 66, 12, 0.09) 48%,
+    transparent 78%
+  );
+}
+
+.feed-amber-glow {
+  background: radial-gradient(
+    circle at 92% 92%,
+    rgba(194, 108, 22, 0.16) 0%,
+    rgba(128, 66, 12, 0.05) 34%,
+    transparent 62%
+  );
 }
 
 ::-webkit-scrollbar {
@@ -17,14 +36,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0b0d;
+  background: #0d0b09;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: #2c251d;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #42372b;
 }

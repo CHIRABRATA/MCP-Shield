@@ -12,7 +12,7 @@ export function ApprovalModal({
   onResolve,
 }: ApprovalModalProps) {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-[#121215] p-5 space-y-4">
+    <div className="rounded-xl border border-[#2c251d] bg-[#161310] p-5 space-y-4">
       <div className="flex items-center justify-between text-xs">
         <span className="flex items-center gap-2 text-rose-400 font-medium">
           <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />

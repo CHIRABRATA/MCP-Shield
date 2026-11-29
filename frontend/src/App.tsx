@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Shield } from "lucide-react";
 import {
   getProjectInfo,
   resetDemo,
@@ -8,6 +7,7 @@ import {
   useSessionWebSocket,
 } from "./api";
 import { AgentChat, ChatEntry } from "./components/AgentChat";
+import { LandingPage } from "./components/LandingPage";
 import { LiveFeed, TimelineEvent } from "./components/LiveFeed";
 import { SetupAudit } from "./components/SetupAudit";
 import { Scorecard } from "./components/Scorecard";
@@ -32,6 +32,7 @@ function nowIso(): string {
 }
 
 export default function App() {
+  const [view, setView] = useState<"landing" | "console">("landing");
   const [sessionId, setSessionId] = useState<string>(() => newSessionId());
   const [mode, setMode] = useState<ShieldMode>("shield");
   const [status, setStatus] = useState<SessionStatus>("CLEAN");
@@ -458,18 +459,45 @@ export default function App() {
       ? { dot: "bg-amber-400", text: "text-amber-400", label: "Tainted" }
       : { dot: "bg-rose-400", text: "text-rose-400", label: "Hijack caught" };
 
+  if (view === "landing") {
+    return (
+      <LandingPage
+        onOpenConsole={(tab) => {
+          if (tab) setActiveTab(tab);
+          setView("console");
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="h-screen flex flex-col bg-[#0b0b0d] text-zinc-100 overflow-hidden">
+    <div className="h-screen flex flex-col bg-[#0d0b09] text-[#f3efe9] overflow-hidden">
       {/* Top Bar */}
-      <header className="h-14 shrink-0 px-5 border-b border-zinc-800/80 bg-[#0b0b0d] flex items-center justify-between gap-4">
+      <header className="h-14 shrink-0 px-5 border-b border-[#26201a] bg-[#0d0b09] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-zinc-300" />
-            <span className="text-sm font-semibold tracking-tight text-zinc-100">
+          <button
+            type="button"
+            onClick={() => setView("landing")}
+            className="flex items-center gap-2 hover:opacity-90 transition-opacity"
+            title="Back to Landing & Docs"
+          >
+            <img
+              src="/mcp-shield-logo.jpg"
+              alt="MCP-Shield"
+              className="w-6 h-6 rounded-md object-cover border border-amber-500/40"
+            />
+            <span className="text-sm font-semibold tracking-tight text-[#f3efe9]">
               MCP-Shield
             </span>
-          </div>
-          <span className="hidden sm:inline text-xs font-mono text-zinc-500">
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("landing")}
+            className="hidden sm:inline text-xs text-[#9e9488] hover:text-amber-400 transition-colors"
+          >
+            Docs
+          </button>
+          <span className="hidden sm:inline text-xs font-mono text-[#8e8478]">
             {sessionId}
           </span>
           <span className={`flex items-center gap-1.5 text-xs ${statusDot.text}`}>
@@ -492,7 +520,7 @@ export default function App() {
 
         <div className="flex items-center gap-4">
           {/* Segmented Mode Switcher */}
-          <div className="flex items-center rounded-lg border border-zinc-800/80 bg-[#121215] p-0.5 text-xs">
+          <div className="flex items-center rounded-lg border border-[#2a231c] bg-[#161310] p-0.5 text-xs">
             {(["off", "naive", "shield"] as const).map((m) => {
               const active = mode === m;
               return (
@@ -502,8 +530,8 @@ export default function App() {
                   onClick={() => setMode(m)}
                   className={`px-3 py-1 rounded-md capitalize transition-colors ${
                     active
-                      ? "bg-zinc-800 text-zinc-100 font-medium"
-                      : "text-zinc-500 hover:text-zinc-300"
+                      ? "bg-[#f59e0b] text-[#140e06] font-semibold shadow-sm"
+                      : "text-[#9e9488] hover:text-[#f3efe9]"
                   }`}
                 >
                   {m}
@@ -527,7 +555,7 @@ export default function App() {
             type="button"
             onClick={() => setMockMode((v) => !v)}
             className={`text-xs transition-colors ${
-              mockMode ? "text-amber-400 font-medium" : "text-zinc-400 hover:text-zinc-200"
+              mockMode ? "text-amber-400 font-medium" : "text-[#a89f93] hover:text-[#f3efe9]"
             }`}
             title="Simulate events locally without backend"
           >
@@ -537,19 +565,19 @@ export default function App() {
           <button
             type="button"
             onClick={handleResetDemo}
-            className="text-xs text-zinc-400 hover:text-zinc-100 transition-colors"
+            className="text-xs text-[#a89f93] hover:text-[#f3efe9] transition-colors"
           >
             Reset session
           </button>
 
-          <div className="hidden md:flex items-center gap-1.5 text-xs text-zinc-400">
+          <div className="hidden md:flex items-center gap-1.5 text-xs text-[#a89f93]">
             <span
               className={`w-1.5 h-1.5 rounded-full ${
                 mockMode
                   ? "bg-amber-400"
                   : wsConnected
                   ? "bg-emerald-400"
-                  : "bg-zinc-600"
+                  : "bg-[#635a50]"
               }`}
             />
             <span>{mockMode ? "Local mock" : wsConnected ? "Proxy online" : "Offline"}</span>
@@ -570,9 +598,10 @@ export default function App() {
           />
         </div>
 
-        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0b0b0d]">
+        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0d0b09] relative overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 feed-amber-glow" />
           {/* Tabs */}
-          <nav className="shrink-0 px-6 border-b border-zinc-800/80 flex items-center gap-6">
+          <nav className="relative z-10 shrink-0 px-6 border-b border-[#26201a] flex items-center gap-6">
             {(
               [
                 { id: "feed", label: "Live feed" },
@@ -589,8 +618,8 @@ export default function App() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`py-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
                     active
-                      ? "border-zinc-100 text-zinc-100"
-                      : "border-transparent text-zinc-500 hover:text-zinc-300"
+                      ? "border-[#f59e0b] text-[#f3efe9]"
+                      : "border-transparent text-[#8e8478] hover:text-[#d5cdc2]"
                   }`}
                 >
                   {tab.label}
@@ -603,7 +632,7 @@ export default function App() {
           </nav>
 
           {/* Tab Body */}
-          <div className="flex-1 min-h-0">
+          <div className="relative z-10 flex-1 min-h-0">
             {activeTab === "feed" && (
               <LiveFeed
                 events={timeline}
@@ -624,6 +653,16 @@ export default function App() {
             {activeTab === "audit" && <SetupAudit />}
             {activeTab === "scorecard" && <Scorecard />}
           </div>
+
+          {/* Subtle bottom-right sparkle watermark */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="pointer-events-none absolute bottom-5 right-6 z-0 w-9 h-9 text-[#a89a8a]/25"
+            fill="currentColor"
+          >
+            <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
+          </svg>
         </div>
       </main>
     </div>

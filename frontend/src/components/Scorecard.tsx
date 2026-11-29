@@ -56,7 +56,7 @@ export function Scorecard() {
           type="button"
           onClick={loadResults}
           disabled={loading}
-          className="px-3 py-1.5 rounded-lg border border-zinc-800 bg-[#121215] hover:bg-zinc-800 text-xs text-zinc-200 disabled:opacity-50"
+          className="px-3 py-1.5 rounded-lg border border-[#2c251d] bg-[#161310] hover:bg-[#211c17] text-xs text-[#e6dfd5] disabled:opacity-50"
         >
           {loading ? "Refreshing..." : "Refresh"}
         </button>

@@ -150,7 +150,7 @@ export function ShadowDiff({
             type="button"
             disabled={loading || files.length === 0}
             onClick={handleMerge}
-            className="px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-2 rounded-lg bg-[#f59e0b] hover:bg-[#fbbf24] text-[#140e06] text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             Merge into repo
           </button>

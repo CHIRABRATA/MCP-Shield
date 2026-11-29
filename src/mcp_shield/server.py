@@ -24,8 +24,10 @@ from mcp_shield.config import get_project_dir, get_shadows_dir
 from mcp_shield.db import (
     clear_all_tables,
     create_session,
+    get_connection,
     get_session,
     init_db,
+    list_events,
     update_approval_status,
 )
 
@@ -174,6 +176,23 @@ app.add_middleware(
 @app.get("/api/health")
 async def health_check():
     return {"status": "ok"}
+
+
+@app.get("/api/sessions")
+async def list_sessions_endpoint():
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT session_id, mode, is_tainted, taint_source, shadow_path, status FROM sessions ORDER BY rowid DESC"
+        ).fetchall()
+        return {"sessions": [dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+@app.get("/api/events")
+async def list_events_endpoint(session_id: str | None = None):
+    return {"events": list_events(session_id=session_id)}
 
 
 @app.get("/api/project/info")
