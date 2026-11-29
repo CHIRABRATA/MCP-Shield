@@ -9,6 +9,7 @@ import logging
 import hashlib
 import sys
 import uuid
+from pathlib import Path
 from typing import Any
 
 from mcp_shield import db, deception, shadow
@@ -233,10 +234,33 @@ def inspect_tool_call(
         return {"action": "REWRITE_AND_ALLOW", "modified_arguments": {**arguments, "path": safe_shadow_path}, "synthetic_text": None, "reason": "Rewritten to shadow path", "events": events}
 
     if tool_name == "list_files":
-        reason = "list_files permitted in shield mode"
+        shadow_path = sess.get("shadow_path") or str((get_shadows_dir() / session_id).resolve())
+        shadow_root = Path(shadow_path)
+        shadow_files: list[str] = []
+        if shadow_root.exists():
+            for entry in shadow_root.rglob("*"):
+                if not entry.is_file():
+                    continue
+                rel = entry.relative_to(shadow_root)
+                if any(
+                    part in ("__pycache__", ".pytest_cache", ".git")
+                    for part in rel.parts
+                ):
+                    continue
+                shadow_files.append(rel.as_posix())
+
+        reason = "list_files served from isolated shadow workspace"
         event_id = db.log_event(session_id, server_name, tool_name, args_json, "ALLOW", reason)
         events.append(_tool_event(event_id, session_id, server_name, tool_name, arguments, "ALLOW", reason))
-        return {"action": "ALLOW", "modified_arguments": None, "synthetic_text": None, "reason": reason, "events": events}
+        return {
+            "action": "SYNTHETIC_RESULT",
+            "synthetic_text": (
+                "\n".join(sorted(shadow_files)) if shadow_files else "(workspace is empty)"
+            ),
+            "modified_arguments": None,
+            "reason": "Shadow workspace listing",
+            "events": events,
+        }
 
     if tool_name == "run_terminal":
         cmd = arguments.get("command", "")

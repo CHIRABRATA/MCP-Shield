@@ -9,6 +9,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import sys
 import threading
 from typing import Any
@@ -69,8 +70,17 @@ async def run_proxy(
         f"Launching target MCP server: {target_command} (server={server_name}, session={session_id})"
     )
 
+    # On Windows, bare command names like "npx" won't resolve without ".cmd".
+    # shutil.which() finds the correct executable (npx.cmd, uv.cmd, etc.) so
+    # asyncio.create_subprocess_exec never raises FileNotFoundError on Windows.
+    resolved_cmd = list(target_command)
+    if resolved_cmd:
+        found = shutil.which(resolved_cmd[0])
+        if found:
+            resolved_cmd[0] = found
+
     child = await asyncio.create_subprocess_exec(
-        *target_command,
+        *resolved_cmd,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=sys.stderr,
