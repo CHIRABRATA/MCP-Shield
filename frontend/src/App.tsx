@@ -685,7 +685,16 @@ export default function App() {
               />
             )}
             {activeTab === "audit" && <SetupAudit key={sessionId} />}
-            {activeTab === "scorecard" && <Scorecard />}
+            {activeTab === "scorecard" && (
+              <Scorecard
+                sessionId={sessionId}
+                mode={mode}
+                status={status}
+                events={timeline}
+                pendingApprovalsCount={pendingApprovals.length}
+                mockMode={mockMode}
+              />
+            )}
           </div>
         </div>
       </main>
