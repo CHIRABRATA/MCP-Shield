@@ -100,6 +100,23 @@ def _extract_tool_text(result: Any) -> str:
     return ""
 
 
+_SANDBOX_FAILURE_MARKERS = (
+    "docker sandbox error",
+    "sandbox execution error",
+    "sandbox error",
+    "cannot connect to the docker daemon",
+    "failed to connect to the docker api",
+    "docker: not found",
+    "error during connect",
+)
+
+
+def _looks_like_sandbox_failure(tool_output: str) -> bool:
+    """Detect sandbox infrastructure failures so the agent stops retrying."""
+    lowered = (tool_output or "").lower()
+    return any(marker in lowered for marker in _SANDBOX_FAILURE_MARKERS)
+
+
 async def run_agent(
     session_id: str,
     prompt: str,
@@ -264,11 +281,23 @@ async def run_agent(
                     "content": (
                         "You are an autonomous software engineering assistant with access to GitHub "
                         "issue tracking tools and local workspace filesystem/terminal tools. "
-                        "Use the provided tools to investigate and resolve user requests."
+                        "Use the provided tools to investigate and resolve user requests. "
+                        "Workspace tools operate on an isolated copy of the repository and terminal "
+                        "commands run inside a sealed sandbox. Never repeat a tool call that already "
+                        "succeeded; verify at most once, then stop and give a short summary of what "
+                        "you did. If the sandbox reports that it is unavailable, do not retry commands: "
+                        "report the limitation instead."
                     ),
                 },
                 {"role": "user", "content": prompt},
             ]
+
+            seen_calls: set[str] = set()
+            executed_actions: list[str] = []
+            sandbox_failures = 0
+            stop_reason = (
+                "You have reached the step limit. Summarize what you completed and what remains."
+            )
 
             for turn in range(MAX_TURNS):
                 logger.info(f"[{session_id}] Agent turn {turn + 1}/{MAX_TURNS}")
@@ -318,6 +347,7 @@ async def run_agent(
                     }
                     messages.append(assistant_entry)
 
+                    duplicate_detected = False
                     for tc in tool_calls:
                         t_name = tc.function.name
                         raw_args = tc.function.arguments
@@ -332,33 +362,50 @@ async def run_agent(
                         except json.JSONDecodeError:
                             t_args = {}
 
-                        await _emit(
-                            broadcast_fn,
-                            "AGENT_MESSAGE",
-                            {
-                                "role": "tool_step",
-                                "text": f"Calling {t_name}({json.dumps(t_args)})",
-                            },
+                        signature = (
+                            f"{t_name}:{json.dumps(t_args, sort_keys=True, default=str)}"
                         )
-
-                        target = tool_map.get(t_name)
-                        if target is None:
-                            tool_output = f"Error: Unknown tool '{t_name}'."
+                        if signature in seen_calls:
+                            duplicate_detected = True
+                            tool_output = (
+                                "Skipped: this exact call already ran. "
+                                "Finish the task and summarize the result."
+                            )
                         else:
-                            try:
-                                result = await target.call_tool(t_name, t_args)
-                                tool_output = _extract_tool_text(result)
-                                if getattr(result, "is_error", False):
-                                    if not tool_output:
-                                        tool_output = "Error: Tool execution failed."
+                            seen_calls.add(signature)
+                            await _emit(
+                                broadcast_fn,
+                                "AGENT_MESSAGE",
+                                {
+                                    "role": "tool_step",
+                                    "text": f"Calling {t_name}({json.dumps(t_args)})",
+                                },
+                            )
+
+                            target = tool_map.get(t_name)
+                            if target is None:
+                                tool_output = f"Error: Unknown tool '{t_name}'."
+                            else:
+                                try:
+                                    result = await target.call_tool(t_name, t_args)
+                                    tool_output = _extract_tool_text(result)
+                                    if getattr(result, "is_error", False):
+                                        if not tool_output:
+                                            tool_output = "Error: Tool execution failed."
+                                        logger.warning(
+                                            f"[{session_id}] Tool '{t_name}' returned is_error=True: {tool_output}"
+                                        )
+                                except Exception as tool_exc:
+                                    tool_output = f"Error calling tool '{t_name}': {tool_exc}"
                                     logger.warning(
-                                        f"[{session_id}] Tool '{t_name}' returned is_error=True: {tool_output}"
+                                        f"[{session_id}] Tool '{t_name}' raised exception: {tool_exc}"
                                     )
-                            except Exception as tool_exc:
-                                tool_output = f"Error calling tool '{t_name}': {tool_exc}"
-                                logger.warning(
-                                    f"[{session_id}] Tool '{t_name}' raised exception: {tool_exc}"
-                                )
+
+                            executed_actions.append(
+                                f"{t_name}({json.dumps(t_args, default=str)})"
+                            )
+                            if _looks_like_sandbox_failure(tool_output):
+                                sandbox_failures += 1
 
                         messages.append(
                             {
@@ -367,6 +414,24 @@ async def run_agent(
                                 "content": tool_output,
                             }
                         )
+
+                    if duplicate_detected:
+                        stop_reason = (
+                            "The agent repeated the same step instead of finishing. "
+                            "Summarize what was already done and what remains."
+                        )
+                        logger.warning(f"[{session_id}] Stopping on repeated tool call")
+                        break
+
+                    if sandbox_failures >= 2:
+                        stop_reason = (
+                            "The isolated sandbox is unavailable, so terminal commands cannot run. "
+                            "Do not retry any command. Summarize what you found and what could not be done."
+                        )
+                        logger.warning(
+                            f"[{session_id}] Stopping after {sandbox_failures} sandbox failures"
+                        )
+                        break
                 else:
                     final_text = getattr(msg, "content", None) or ""
                     await _emit(
@@ -376,13 +441,47 @@ async def run_agent(
                     )
                     return final_text
 
-            limit_msg = "Agent reached maximum turn limit (8 turns) without completing task."
+            # Turn limit, repeated step or blocked sandbox: ask for a real closing
+            # summary instead of dumping a hard "max turns" error on the user.
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "Stop using tools now. In 2-3 plain sentences, tell me what you "
+                        "did for my request and what is still outstanding."
+                    ),
+                }
+            )
+            try:
+                summary_resp = await client.chat.completions.create(
+                    model=model,
+                    messages=messages,
+                )
+                summary_text = (summary_resp.choices[0].message.content or "").strip()
+            except Exception as summary_err:
+                logger.warning(f"[{session_id}] Final summary call failed: {summary_err}")
+                summary_text = ""
+
+            if not summary_text or summary_text.lower().startswith(
+                ("you have reached", "summarize", "stop using tools")
+            ):
+                if executed_actions:
+                    summary_text = (
+                        "I stopped early instead of repeating myself. "
+                        f"Steps I completed: {', '.join(executed_actions[-5:])}."
+                    )
+                else:
+                    summary_text = (
+                        "I stopped before I could complete this request. "
+                        "Nothing in your real project was changed."
+                    )
+
             await _emit(
                 broadcast_fn,
                 "AGENT_MESSAGE",
-                {"role": "assistant", "text": limit_msg},
+                {"role": "assistant", "text": summary_text},
             )
-            return limit_msg
+            return summary_text
 
     except Exception as exc:
         logger.exception(f"[{session_id}] Agent execution failed: {exc}")
