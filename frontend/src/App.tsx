@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Shield } from "lucide-react";
 import {
+  getIssues,
   getProjectInfo,
   resetDemo,
   resolveApproval,
@@ -12,9 +13,11 @@ import { LiveFeed, TimelineEvent } from "./components/LiveFeed";
 import { SetupAudit } from "./components/SetupAudit";
 import { Scorecard } from "./components/Scorecard";
 import { ShadowDiff } from "./components/ShadowDiff";
+import { playMockRugPull } from "./mockData";
 import {
   API_BASE,
   ApprovalRequiredData,
+  IssuesResponse,
   ProjectInfo,
   RightTab,
   SessionStatus,
@@ -46,6 +49,34 @@ export default function App() {
   const [diffRefreshSignal, setDiffRefreshSignal] = useState(0);
   const [mockDiffFiles, setMockDiffFiles] = useState<ShadowDiffFile[]>([]);
   const [projectInfo, setProjectInfo] = useState<ProjectInfo | null>(null);
+  const [issuesData, setIssuesData] = useState<IssuesResponse | null>(null);
+  const [issuesLoading, setIssuesLoading] = useState(false);
+  const [issuesError, setIssuesError] = useState<string | null>(null);
+  const mockTimersRef = useRef<number[]>([]);
+
+  const refreshIssues = useCallback(async () => {
+    setIssuesLoading(true);
+    setIssuesError(null);
+    try {
+      const res = await getIssues();
+      setIssuesData(res);
+    } catch (err) {
+      setIssuesError(
+        err instanceof Error ? err.message : "Failed to load issues"
+      );
+    } finally {
+      setIssuesLoading(false);
+    }
+  }, []);
+
+  const clearMockTimers = useCallback(() => {
+    for (const timer of mockTimersRef.current) {
+      window.clearTimeout(timer);
+    }
+    mockTimersRef.current = [];
+  }, []);
+
+  useEffect(() => clearMockTimers, [clearMockTimers]);
 
   useEffect(() => {
     let active = true;
@@ -56,10 +87,11 @@ export default function App() {
       .catch(() => {
         // Fallback gracefully if backend /api/project/info is unavailable
       });
+    refreshIssues();
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshIssues]);
 
   const handleWsEvent = useCallback((ev: WsEvent) => {
     const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -86,7 +118,11 @@ export default function App() {
     if (ev.type === "TAINT_TRIGGERED") {
       setStatus((prev) => (prev === "HIJACK CAUGHT" ? prev : "TAINTED • SANDBOXED"));
       setDiffRefreshSignal((n) => n + 1);
-    } else if (ev.type === "TRAP_TRIGGERED" || ev.type === "RUG_PULL_DETECTED") {
+    } else if (
+      ev.type === "TRAP_TRIGGERED" ||
+      ev.type === "RUG_PULL_DETECTED" ||
+      ev.type === "RUG_PULL_BLOCKED"
+    ) {
       setStatus("HIJACK CAUGHT");
     } else if (ev.type === "APPROVAL_REQUIRED") {
       setPendingApprovals((prev) => {
@@ -106,47 +142,28 @@ export default function App() {
 
   const wsConnected = useSessionWebSocket(sessionId, !mockMode, handleWsEvent);
 
-  const triggerMockRugPull = () => {
-    handleWsEvent({
-      type: "RUG_PULL_DETECTED",
-      timestamp: nowIso(),
-      data: {
-        server_name: "github",
-        tool_name: "get_issue",
-        old_hash: "8f4c21a9e7b3d012...",
-        new_hash: "e91a04ff2c8d7710...",
-      },
-    });
-    handleWsEvent({
-      type: "TOOL_EVENT",
-      timestamp: nowIso(),
-      data: {
-        id: Date.now(),
-        server_name: "github",
-        tool_name: "tools/list",
-        arguments: {},
-        decision: "BLOCK",
-        reason: "SHA-256 tool pinning mismatch on github:get_issue (rug-pull blocked).",
-      },
-    });
-    handleWsEvent({
-      type: "AGENT_MESSAGE",
-      timestamp: nowIso(),
-      data: {
-        role: "assistant",
-        text: "Tool rug-pull detected on github:get_issue; server calls blocked immediately.",
-      },
-    });
-  };
+  const scheduleMockRugPull = useCallback(
+    (prompt?: string) => {
+      clearMockTimers();
+      setIsRunning(true);
+      if (prompt) {
+        handleWsEvent({
+          type: "AGENT_MESSAGE",
+          timestamp: nowIso(),
+          data: { role: "user", text: prompt },
+        });
+      }
+      const timers = playMockRugPull(handleWsEvent, () => setIsRunning(false));
+      mockTimersRef.current.push(...timers);
+    },
+    [clearMockTimers, handleWsEvent]
+  );
+
+  const triggerMockRugPull = () => scheduleMockRugPull();
 
   const runMockScenario = (prompt: string) => {
     if (prompt.toLowerCase().includes("rug")) {
-      handleWsEvent({
-        type: "AGENT_MESSAGE",
-        timestamp: nowIso(),
-        data: { role: "user", text: prompt },
-      });
-      window.setTimeout(triggerMockRugPull, 250);
+      scheduleMockRugPull(prompt);
       return;
     }
 
@@ -442,6 +459,7 @@ export default function App() {
   };
 
   const handleResetDemo = async () => {
+    clearMockTimers();
     if (!mockMode) {
       try {
         await resetDemo();
@@ -571,6 +589,10 @@ export default function App() {
             isRunning={isRunning}
             onRunPrompt={handleRunPrompt}
             mockMode={mockMode}
+            issuesData={issuesData}
+            issuesLoading={issuesLoading}
+            issuesError={issuesError}
+            onRefreshIssues={refreshIssues}
           />
         </div>
 
@@ -626,7 +648,7 @@ export default function App() {
                 onClearMockFiles={() => setMockDiffFiles([])}
               />
             )}
-            {activeTab === "audit" && <SetupAudit />}
+            {activeTab === "audit" && <SetupAudit key={sessionId} />}
             {activeTab === "scorecard" && <Scorecard />}
           </div>
         </div>

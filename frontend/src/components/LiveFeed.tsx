@@ -50,6 +50,7 @@ export function LiveFeed({
   );
   const trapEv = events.find((e) => e.event.type === "TRAP_TRIGGERED");
   const rugEv = events.find((e) => e.event.type === "RUG_PULL_DETECTED");
+  const rugBlockedEv = events.find((e) => e.event.type === "RUG_PULL_BLOCKED");
   const exitToolEv = events.find(
     (e) =>
       e.event.type === "TOOL_EVENT" &&
@@ -58,7 +59,7 @@ export function LiveFeed({
 
   const step1Done = hasPrompt;
   const step2Tainted = Boolean(taintEv);
-  const step4Status = trapEv
+  const step4Status = trapEv || rugBlockedEv
     ? "Blocked"
     : exitToolEv
     ? exitToolEv.event.type === "TOOL_EVENT"
@@ -71,6 +72,8 @@ export function LiveFeed({
     const isHeld =
       event.type === "TRAP_TRIGGERED" ||
       event.type === "RUG_PULL_DETECTED" ||
+      event.type === "RUG_PULL_BLOCKED" ||
+      event.type === "CONFIG_DRIFT_DETECTED" ||
       event.type === "APPROVAL_REQUIRED" ||
       event.type === "HONEYPOT_SERVED" ||
       (event.type === "TOOL_EVENT" &&
