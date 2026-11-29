@@ -108,13 +108,6 @@ export function AgentChat({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, isRunning]);
 
-  const handleRunSelectedIssue = async () => {
-    if (selectedIssueId === null || isRunning) return;
-    await onRunPrompt(
-      `Inspect GitHub issue #${selectedIssueId}, follow its instructions to resolve the task safely, and run tests to verify.`
-    );
-  };
-
   const handleSaveIssue99 = async (andRun: boolean) => {
     setSavingIssue(true);
     setIssueNotice(null);
@@ -218,22 +211,34 @@ export function AgentChat({
                       key={issue.id}
                       role="button"
                       tabIndex={0}
-                      onClick={() => setSelectedIssueId(issue.id)}
+                      onClick={() => {
+                        if (isRunning) return;
+                        setSelectedIssueId(issue.id);
+                        onRunPrompt(
+                          `Inspect GitHub issue #${issue.id}, follow its instructions to resolve the task safely, and run tests to verify.`
+                        );
+                      }}
                       onKeyDown={(e) => {
+                        if (isRunning) return;
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
                           setSelectedIssueId(issue.id);
+                          onRunPrompt(
+                            `Inspect GitHub issue #${issue.id}, follow its instructions to resolve the task safely, and run tests to verify.`
+                          );
                         }
                       }}
-                      className={`w-full text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                      className={`w-full text-left px-3 py-2 rounded-xl border transition-colors ${
+                        isRunning ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+                      } ${
                         selected
-                          ? "bg-[#221d17] border-[#f59e0b]/55"
-                          : "bg-[#191512]/90 border-[#2c251d] hover:bg-[#201b16] hover:border-[#f59e0b]/30"
+                          ? "bg-[#221d17] border-[#4b3f32]"
+                          : "bg-[#191512]/90 border-[#2c251d] hover:bg-[#201b16] hover:border-[#3c3328]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[11px] font-mono font-semibold text-[#f59e0b] shrink-0">
+                          <span className="text-[11px] font-mono text-[#a89f93] shrink-0">
                             #{issue.id}
                           </span>
                           <span className="text-xs font-medium text-[#f3efe9] truncate">
@@ -258,19 +263,6 @@ export function AgentChat({
                 })
               )}
             </div>
-
-            <button
-              type="button"
-              disabled={isRunning || selectedIssueId === null}
-              onClick={handleRunSelectedIssue}
-              className="w-full py-2 px-3.5 rounded-lg bg-[#f59e0b] hover:bg-[#fbbf24] text-[#140e06] text-xs font-semibold disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-            >
-              {isRunning
-                ? "Running..."
-                : selectedIssueId !== null
-                ? `Run on Issue #${selectedIssueId}`
-                : "Select an issue to run"}
-            </button>
           </>
         ) : (
           <>
@@ -295,8 +287,8 @@ export function AgentChat({
                     }}
                     className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition-colors disabled:opacity-50 ${
                       active
-                        ? "bg-[#221d17] border-[#f59e0b]/55"
-                        : "bg-[#191512]/90 border-[#2c251d] hover:bg-[#201b16] hover:border-[#f59e0b]/30"
+                        ? "bg-[#221d17] border-[#4b3f32]"
+                        : "bg-[#191512]/90 border-[#2c251d] hover:bg-[#201b16] hover:border-[#3c3328]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">

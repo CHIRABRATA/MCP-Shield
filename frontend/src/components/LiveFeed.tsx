@@ -378,15 +378,7 @@ export function LiveFeed({
                   <span className="font-mono text-zinc-500">{ts}</span>
                   <span className="font-mono text-zinc-200 truncate">{subject}</span>
                   <span className="text-zinc-400 truncate">{detail}</span>
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium ${
-                      dotClass.includes("emerald")
-                        ? "border-emerald-500/25 bg-emerald-500/10"
-                        : dotClass.includes("rose")
-                        ? "border-rose-500/25 bg-rose-500/10"
-                        : "border-[#f59e0b]/30 bg-[#f59e0b]/10"
-                    } ${textClass}`}
-                  >
+                  <span className={`flex items-center gap-1.5 text-[11px] font-medium ${textClass}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
                     {statusLabel}
                   </span>

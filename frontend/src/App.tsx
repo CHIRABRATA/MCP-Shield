@@ -484,17 +484,17 @@ export default function App() {
         : { dot: "bg-rose-400", text: "text-rose-400", label: "Hijack caught" };
 
   return (
-    <div className="h-screen flex flex-col bg-[#0d0b09] text-[#f3efe9] overflow-hidden">
+    <div className="h-screen flex flex-col bg-[#0b0b0d] text-zinc-100 overflow-hidden">
       {/* Top Bar */}
-      <header className="h-14 shrink-0 px-5 border-b border-[#26201a] bg-[#0d0b09] flex items-center justify-between gap-4">
+      <header className="h-14 shrink-0 px-5 border-b border-zinc-800/80 bg-[#0b0b0d] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#f59e0b]" />
-            <span className="text-sm font-semibold tracking-tight text-[#f3efe9]">
+            <Shield className="w-4 h-4 text-zinc-300" />
+            <span className="text-sm font-semibold tracking-tight text-zinc-100">
               MCP-Shield
             </span>
           </div>
-          <span className="hidden sm:inline text-xs font-mono text-[#7c7267]">
+          <span className="hidden sm:inline text-xs font-mono text-zinc-500">
             {sessionId}
           </span>
           <span className={`flex items-center gap-1.5 text-xs ${statusDot.text}`}>
@@ -596,10 +596,9 @@ export default function App() {
           />
         </div>
 
-        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0d0b09] relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-0 feed-amber-glow" />
+        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0b0b0d]">
           {/* Tabs */}
-          <nav className="relative z-10 shrink-0 px-6 border-b border-[#26201a] flex items-center gap-6">
+          <nav className="shrink-0 px-6 border-b border-zinc-800/80 flex items-center gap-6">
             {(
               [
                 { id: "feed", label: "Live feed" },
@@ -615,8 +614,8 @@ export default function App() {
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={`py-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${active
-                    ? "border-[#f59e0b] text-[#f3efe9]"
-                    : "border-transparent text-[#8e8478] hover:text-[#d5cdc2]"
+                    ? "border-zinc-100 text-zinc-100"
+                    : "border-transparent text-zinc-500 hover:text-zinc-300"
                     }`}
                 >
                   {tab.label}
