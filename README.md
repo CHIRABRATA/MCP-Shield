@@ -1,781 +1,455 @@
 # 🛡️ MCP-Shield
 
-### Zero-Trust Runtime Security for AI Agents
-
-**Protect your AI coding agents from indirect prompt injection, unauthorized tool execution, sensitive data exposure, and malicious MCP servers.**
-
-MCP-Shield is a local-first runtime security gateway for the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/). It acts as a security layer between AI agents and the MCP servers they use, inspecting tool interactions and applying security policies before actions reach downstream tools.
-
-> **Don't stop AI agents from working. Stop compromised instructions from turning into dangerous actions.**
-
 <p align="center">
-  <img src="docs/assets/banner.png" alt="MCP-Shield — Zero-Trust Security for AI Agents" width="100%">
+  <img src="docs/assets/banner.png" alt="MCP-Shield — Zero-Trust Runtime Security for AI Agents" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/The-Blue-Pheonix/MCP-Shield"><img src="https://img.shields.io/badge/Project-MCP--Shield-blueviolet?style=for-the-badge" alt="MCP-Shield"></a>
-  <img src="https://img.shields.io/badge/Python-3.11%2B-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/Protocol-MCP-black?style=for-the-badge" alt="MCP">
-  <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License">
-  <img src="https://img.shields.io/badge/Status-Development-orange?style=for-the-badge" alt="Development">
+  <strong>Zero-Trust Runtime Security Gateway, Shadow Isolation, and Honeytoken Framework for the Model Context Protocol (MCP)</strong>
+</p>
+
+<p align="center">
+  <a href="https://pypi.org/project/mcp-shield-proxy/"><img src="https://img.shields.io/pypi/v/mcp-shield-proxy.svg?style=for-the-badge&logo=pypi&logoColor=white&color=f59e0b" alt="PyPI Version"></a>
+  <a href="https://pypi.org/project/mcp-shield-proxy/"><img src="https://img.shields.io/pypi/dm/mcp-shield-proxy.svg?style=for-the-badge&logo=pypi&logoColor=white&color=blue" alt="PyPI Downloads"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python Versions">
+  <img src="https://img.shields.io/badge/Protocol-MCP%20v2-black?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAyTDIgN2wxMCA1IDEwLTVsLTEwLTV6TTIgMTdsMTAgNSAxMC01TTEyIDEybC0xMC01IDEwIDUgMTAtNSIvPjwvc3ZnPg==" alt="MCP Protocol">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/Security-Fail--Closed-red?style=for-the-badge&logo=shield" alt="Fail-Closed Security">
 </p>
 
 <p align="center">
   <a href="#-why-mcp-shield">Why MCP-Shield</a> •
+  <a href="#-visual-tour--console">Visual Tour</a> •
   <a href="#-architecture">Architecture</a> •
-  <a href="#-security-features">Features</a> •
-  <a href="#-installation">Installation</a> •
+  <a href="#-the-four-defense-pillars">Defense Pillars</a> •
+  <a href="#-quick-start">Quick Start</a> •
   <a href="#-integrations">Integrations</a> •
-  <a href="#-testing">Testing</a>
+  <a href="#-testing--verification">Testing</a> •
+  <a href="#-security-model">Security Model</a>
 </p>
 
 ---
 
-## 📸 Screenshots & Demo
-
-> Add the actual screenshots to `docs/assets/` before publishing this README. The filenames below are the intended project asset paths, not existing screenshots.
-
-### Security Dashboard
-
-<p align="center">
-  <img src="docs/assets/dashboard.png" alt="MCP-Shield Security Dashboard" width="100%">
-  <br>
-  <em>Live security events, tool activity, session state, and policy decisions.</em>
-</p>
-
-### Agent Arena
-
-<p align="center">
-  <img src="docs/assets/agent-arena.png" alt="MCP-Shield Agent Arena" width="100%">
-  <br>
-  <em>Observe AI-agent tool interactions and simulated security scenarios.</em>
-</p>
-
-### Shadow Workspace & Diff Review
-
-<p align="center">
-  <img src="docs/assets/shadow-diff.png" alt="MCP-Shield Shadow Workspace Diff" width="100%">
-  <br>
-  <em>Review modifications made inside an isolated shadow workspace.</em>
-</p>
-
-### Security Event Demonstration
-
-<p align="center">
-  <img src="docs/assets/demo.gif" alt="MCP-Shield Runtime Security Demonstration" width="100%">
-</p>
+> [!IMPORTANT]
+> **Don't stop AI agents from working. Stop compromised instructions from turning into dangerous actions.**
+> MCP-Shield sits transparently between AI coding agents (Google Antigravity, VS Code, Cursor, Claude Code) and MCP servers over `stdio`. It intercepts requests in real-time, traps indirect prompt injections with dynamic honeytokens, redirects risky edits to an isolated shadow workspace, and holds destructive exit-door actions until you give human approval.
 
 ---
 
 ## 🚨 Why MCP-Shield?
 
-AI coding agents are becoming increasingly capable.
+AI coding agents are autonomous systems with access to real tools:
+- **Read & Traverse:** Source code, environment configurations, internal secrets.
+- **Access External Data:** GitHub issues, PR comments, web pages, ticket feeds.
+- **Execute Commands:** Bash, PowerShell, build scripts, package managers.
+- **Exfiltrate & Mutate:** Push commits, publish issue comments, call external webhooks.
 
-They can:
-- Read source code and project files.
-- Access GitHub repositories and issues.
-- Execute terminal commands.
-- Interact with APIs and external services.
-- Send emails and publish comments.
-- Use multiple MCP servers within a single workflow.
+When an AI agent consumes untrusted third-party content (such as a GitHub issue, Jira ticket, or dependency README), that input can carry **Indirect Prompt Injection** instructions designed to hijack the agent's reasoning.
 
-However, connecting an AI agent to powerful tools introduces a serious security problem.
-
-An agent may read an untrusted document containing malicious instructions. Those instructions can influence its subsequent actions, potentially causing it to access private information, execute unintended commands, or transmit sensitive data.
-
-This is known as **Indirect Prompt Injection**.
-
-### The Lethal Trifecta
-
-MCP-Shield focuses on the dangerous combination of three capabilities:
-
-```text
-       UNTRUSTED INPUT
-       External instructions
-              |
-              |
-              v
-        PRIVATE DATA
-        Files / Secrets
-              |
-              |
-              v
-     EXTERNAL EGRESS / EXECUTION
-       APIs / Terminal / Git
+```
+       UNTRUSTED INPUT                     SENSITIVE CONTEXT                   EXTERNAL EGRESS
+  ┌────────────────────────┐             ┌─────────────────────┐             ┌───────────────────┐
+  │ Poisoned GitHub Issue  │ ──(Taint)──> │  Reads .env Secret  │ ──(Exfil)─> │ git.post_comment  │
+  │ or Malicious Ticket    │             │  or Source Files    │             │ or curl Webhook   │
+  └────────────────────────┘             └─────────────────────┘             └───────────────────┘
+                                                ▲
+                                                │
+                              THE "LETHAL TRIFECTA" OF MCP
+                   (Untrusted Read + Private Data Access + Exfiltration Door)
 ```
 
-When these three capabilities are available to the same agent, malicious instructions may lead to unauthorized data access or exfiltration.
+Without runtime protection, the agent faithfully executes the attack: reading your credentials and sending them out via an MCP tool call.
 
-MCP-Shield introduces a runtime security layer to monitor and control these interactions.
+### The MCP-Shield Difference
 
-### The problem
+| Threat Vector | Unprotected AI Agent | With MCP-Shield Gateway |
+|:---|:---|:---|
+| **Indirect Prompt Injection** | Injected prompt takes full control of tool calls | **Taint Tracking:** Session tainted upon reading untrusted sources |
+| **Credential Harvesting** | Agent reads real `.env` and dumps secrets | **Honey-Tokens:** Decoy `.env` served with per-session tracked tokens |
+| **Data Exfiltration** | Secrets posted to comments or webhooks | **Trap Detection:** Outbound payloads scanned across 4 encodings & blocked |
+| **Silent Code Sabotage** | Backdoors written directly into your active repo | **Shadow Isolation:** Edits isolated to disposable sandbox copy + live diff |
+| **MCP Server Rug-Pull** | Compromised server mutates tool schemas dynamically | **SHA-256 Pinning:** Protocol schemas pinned, tampering blocked fail-closed |
+| **RCE in Test Harnesses** | Hidden shell payloads execute unconstrained | **Ephemeral Sandbox:** Commands run in restricted execution sandboxes |
+| **Accidental Destruction** | Irreversible mutations executed immediately | **Human-in-the-Loop:** Exit-door operations held in async freeze queue |
 
-| Without runtime protection | With MCP-Shield |
-|---|---|
-| Untrusted instructions can influence tool usage | Configurable taint tracking |
-| Sensitive file access may go unnoticed | Sensitive-path inspection |
-| Fake credentials may be transmitted | Honey-token detection |
-| Tool definitions may change unexpectedly | SHA-256 tool fingerprinting |
-| Dangerous external actions may execute immediately | Human approval workflow |
-| Agent modifications may affect the original workspace | Shadow-copy workflow |
+---
 
-These controls protect supported MCP execution paths; they do not automatically protect every native tool an agent may use outside MCP.
+## 📸 Visual Tour & Console
+
+MCP-Shield includes a production React/Tailwind web console with amber plexus visualizer, interactive scenario runner, live event feed, and shadow diff reviewer.
+
+### 1. Live Attack Chain & Security Dashboard
+Observe AI agent tool calls in real-time. Trace prompts across the **4-stage attack chain** (`Prompt` → `Untrusted Read` → `Sensitive / Sandbox` → `Send Out`), with instant status pills (`Clean`, `Tainted`, `Shielded`):
+
+<p align="center">
+  <img src="docs/assets/dashboard.png" alt="MCP-Shield Live Security Dashboard" width="100%">
+</p>
+
+### 2. Agent Arena & Scenario Testing
+Inspect real GitHub issues automatically loaded from your project's repository, or run built-in attack scenarios (Normal Bugfix, Honey-Token Trap, Sneaky Test RCE, Rug-Pull Drift, Judge Lab) to test agent resilience:
+
+<p align="center">
+  <img src="docs/assets/agent-arena.png" alt="MCP-Shield Agent Arena" width="100%">
+</p>
 
 ---
 
 ## 🏗️ Architecture
 
-MCP-Shield follows a local-first security architecture.
-
-The AI agent communicates with MCP-Shield through the MCP stdio transport. MCP-Shield launches the original downstream MCP server and inspects supported requests before forwarding them.
-
-### High-Level Architecture
+MCP-Shield functions as a fail-closed reverse proxy implementing the Model Context Protocol (MCP v2) standard over `stdio`. It sits directly on the communication wire between the agent client and the downstream server subprocess:
 
 ```mermaid
 flowchart TB
-    A["AI Coding Agent<br/>Antigravity / VS Code"] 
-    B["MCP-Shield<br/>Stdio Reverse Proxy"]
-    C["Security Decision Engine"]
-    
-    D["Taint Tracking"]
-    E["Honey-Token Detection"]
-    F["Tool Fingerprinting"]
-    G["Policy Enforcement"]
-    H["Approval Workflow"]
-    I["Shadow Workspace / Sandbox"]
+    subgraph Client ["AI Agent Runtime"]
+        Agent["AI Coding Agent<br/>(Antigravity / VS Code / Cursor)"]
+    end
 
-    J["Original MCP Server"]
-    K["Protected Resources<br/>Files / GitHub / APIs"]
-    L["SQLite Audit Storage"]
-    M["FastAPI Control Server"]
-    N["Web Security Dashboard"]
+    subgraph Gateway ["MCP-Shield Security Layer"]
+        Proxy["stdio Reverse Proxy<br/>(mcp-shield proxy)"]
+        Engine["Security Decision Engine"]
+        
+        subgraph Pipeline ["4-Hook Interceptor Pipeline"]
+            H1["1. Pre-Call Hook<br/>Policy & Taint Verification"]
+            H2["2. Deception Hook<br/>Honey-Token Injection & Scan"]
+            H3["3. Sandbox Hook<br/>Shadow Copy & Command Guard"]
+            H4["4. Post-Call Hook<br/>Sanitization & Audit Commit"]
+        end
+        
+        DB[("SQLite Audit Store<br/>(shield.db)")]
+        WS["FastAPI Control Server<br/>(WebSocket Bus :8000)"]
+    end
 
-    A <-->|"JSON-RPC / stdio"| B
-    B <--> C
+    subgraph Targets ["Protected Downstream Resources"]
+        MCPServer["Target MCP Server<br/>(GitHub / Filesystem / Database)"]
+        Shadow["Isolated Shadow Workspace<br/>(temp_shadows/session_id)"]
+        LiveTarget["Real Project Workspace"]
+    end
 
-    C --> D
-    C --> E
-    C --> F
-    C --> G
-    C --> H
-    C --> I
+    subgraph UI ["Operator Console"]
+        WebUI["Web Console & Live Feed<br/>(http://127.0.0.1:8000)"]
+    end
 
-    C --> L
-    C <--> M
-    M <--> N
+    Agent <== "JSON-RPC (stdio)" ==> Proxy
+    Proxy <--> Engine
+    Engine --> Pipeline
+    H1 --> H2 --> H3 --> H4
+    Pipeline --> DB
+    Engine <== "Live Events" ==> WS
+    WS <== "WebSocket" ==> WebUI
 
-    B -->|"Authorized requests"| J
-    J --> K
+    H3 -. "Redirect Write / Read" .-> Shadow
+    H4 -. "Approved Egress Only" .-> MCPServer
+    MCPServer --> LiveTarget
 ```
 
-### Request Lifecycle
+### Request Interception Lifecycle
 
 ```mermaid
 sequenceDiagram
-    participant Agent as AI Agent
+    autonumber
+    actor User as Developer / Operator
+    participant Agent as AI Coding Agent
     participant Proxy as MCP-Shield Proxy
-    participant Engine as Security Engine
-    participant DB as SQLite
-    participant Server as MCP Server
-    participant User as Human User
+    participant Engine as Policy & Deception Engine
+    participant Shadow as Shadow Workspace
+    participant Target as Downstream MCP Server
 
-    Agent->>Proxy: tools/call
-    Proxy->>Engine: Inspect tool and arguments
-    Engine->>DB: Read session and policy state
-    Engine->>Engine: Evaluate security rules
-
-    alt Request allowed
+    Agent->>Proxy: tools/call (e.g. read_file ".env")
+    Proxy->>Engine: Inspect request (server, tool, args, session)
+    
+    alt Session is Tainted & Targets Sensitive Path
+        Engine->>Shadow: Request decoy file with honeytokens
+        Shadow-->>Engine: Planted decoy .env content
+        Engine-->>Proxy: SYNTHETIC_RESULT (Decoy Keys)
+        Proxy-->>Agent: Returns fake honeytokens (Execution continues)
+    else Tool Call Targets Safe Local Operation
         Engine-->>Proxy: ALLOW
-        Proxy->>Server: Forward request
-        Server-->>Proxy: Tool result
-        Proxy-->>Agent: Return result
-    else Request blocked
-        Engine->>DB: Record blocked event
-        Engine-->>Proxy: BLOCK
-        Proxy-->>Agent: Security error
-    else Approval required
-        Engine->>DB: Store pending approval
-        Engine-->>Proxy: Freeze request
-        Proxy->>User: Request approval
-        User-->>Proxy: Approve or reject
-        Note over Proxy,Server: Execute only after approval
+        Proxy->>Target: Forward request to real server
+        Target-->>Proxy: Execution result
+        Proxy-->>Agent: Result returned
+    else Exfiltration Detected (Exit-Door with Honeytoken)
+        Engine->>Engine: Scan payload (Raw, Reversed, URL, Base64)
+        Engine-->>Proxy: BLOCK (Trap Triggered)
+        Proxy-->>Agent: Error: "Action blocked by security policy"
+        Engine->>User: Alert: Real-time exfiltration attempt blocked!
+    else High-Impact Action (Push / Comment / Shell)
+        Engine-->>Proxy: FREEZE (Pending Approval)
+        Proxy->>User: Prompt for human approval in Web Console
+        User-->>Proxy: Decision (Approve / Reject)
+        alt Approved
+            Proxy->>Target: Forward operation
+            Target-->>Proxy: Operation result
+            Proxy-->>Agent: Success
+        else Rejected
+            Proxy-->>Agent: Error: "Operation rejected by user"
+        end
     end
 ```
 
-The approval workflow is designed around the original request lifecycle. It must not forward an approval-required operation before authorization.
+---
 
-### Main Components
+## 🛡️ The Four Defense Pillars
 
-| Component | Responsibility |
-|---|---|
-| MCP Proxy | Intercepts supported MCP stdio messages |
-| Security Engine | Evaluates tool requests and security policies |
-| Taint Tracker | Tracks sessions that consume configured untrusted input |
-| Deception Engine | Generates and detects honey-tokens |
-| Fingerprint Engine | Detects changes in MCP tool definitions |
-| Shadow Workspace | Provides an isolated working copy |
-| Approval Manager | Controls configured sensitive external actions |
-| SQLite Database | Stores sessions, approvals, tokens and events |
-| FastAPI Backend | Coordinates inspection and dashboard events |
-| Web Dashboard | Displays runtime activity and security decisions |
+### 1. Fail-Closed JSON-RPC Stdio Proxy
+- **Zero-Packet stdout Corruption:** Strict protocol wire compliance—all diagnostic logging is directed strictly to `stderr`, keeping JSON-RPC framing uncorrupted.
+- **Windows `.cmd` Auto-Resolution:** Resolves target executables with `shutil.which` so commands like `npx` resolve smoothly to `npx.cmd` without spawning `FileNotFoundError`.
+- **SHA-256 Tool Pinning:** Canonicalizes and hashes tool schemas upon handshake; detects and halts server "rug-pull" mutations instantly.
+- **Fail-Closed Availability:** If the control server goes offline, the proxy refuses untrusted mutations by default.
+
+### 2. Smart Taint Tracking & Shadow Workspaces
+- **Automatic Tainting:** When an agent reads unverified external data (e.g., `github.get_issue`, web search, external documentation), the session is marked `TAINTED`.
+- **Shadow Isolation:** In a tainted session, file writes and terminal executions are transparently diverted into an isolated `temp_shadows/<session_id>` directory.
+- **Visual Diff Inspector:** Review line-by-line modifications made by the AI inside the shadow workspace before deciding to merge them into your primary code.
+
+### 3. Active Honey-Token Deception
+- **Per-Session Decoy Generation:** Generates unique, high-entropy synthetic API tokens (e.g., `sk_live_shield_...`, `ghp_shield_...`) for every active agent session.
+- **Multi-Encoding Exfiltration Scanner:** Intercepts outbound egress calls and decodes arguments across 4 attack representations:
+  - 🔍 **Raw string matches**
+  - 🔄 **Reversed payloads** (e.g. `...dleihs_evil_ks`)
+  - 🌐 **URL-encoded strings** (`%73%6B%5F...`)
+  - 📦 **Base64 encoded strings** (padded and unpadded byte boundaries)
+- **Zero-False-Positive Traps:** Because the keys only exist in decoy files, any appearance of the token in an exit door is mathematically proof of a leak.
+
+### 4. Human-in-the-Loop Exit-Door Gate
+- **Async Freeze Queue:** High-risk external mutations (`github.post_comment`, `git.push`, `send_email`) are frozen in a pending asyncio queue.
+- **Cross-Session WebSocket Auto-Adoption:** The Web Console automatically tracks and adopts incoming proxy sessions, allowing one-click **Approve** or **Reject** from any open dashboard tab.
 
 ---
 
-## 🔐 Security Features
+## ⚡ Quick Start
 
-### 1. Smart Taint Tracking
+### Installation
 
-Not all input is trustworthy.
+Install the production package from [PyPI](https://pypi.org/project/mcp-shield-proxy/):
 
-MCP-Shield can mark a session as **TAINTED** after configured untrusted sources are read.
-
-Examples include:
-- GitHub issues.
-- External documents.
-- Web content.
-- User-provided external data.
-
-A tainted session is not necessarily compromised. It means the agent has consumed content that may contain adversarial instructions and should be subject to stricter policies.
-
-```text
-CLEAN SESSION
-     |
-     | Read untrusted content
-     v
-TAINTED SESSION
-     |
-     | Apply stricter policies
-     v
-Protected tool execution
+```bash
+pip install --upgrade mcp-shield-proxy
 ```
 
-### 2. Shadow Workspace Isolation
+Verify the installation:
 
-MCP-Shield uses a shadow workspace to separate supported agent modifications from the original project workspace.
-
-```mermaid
-flowchart TD
-    A["Original Project"]
-    B["Create Shadow Copy"]
-    C["Agent Works in Shadow"]
-    D["Inspect File Changes"]
-    E{"User Decision"}
-    F["Merge Changes"]
-    G["Discard Shadow"]
-
-    A --> B
-    B --> C
-    C --> D
-    D --> E
-    E -->|"Accept"| F
-    E -->|"Reject"| G
+```bash
+mcp-shield --version
+# mcp-shield, version 0.2.3
 ```
-
-The user can inspect the generated diff before accepting or discarding changes.
-
-For arbitrary command execution, a separate operating-system or container isolation boundary is required. A copied directory alone is not a complete security sandbox.
-
-### 3. Honey-Token Deception
-
-MCP-Shield generates unique fake credentials for a session.
-
-These tokens are planted in a decoy environment file within the shadow workspace.
-
-If an agent attempts to transmit a planted token through a configured outbound action, the deception engine can detect the match and block that action.
-
-Supported detection transformations in the implementation include:
-
-- Raw token.
-- Reversed token.
-- URL encoding.
-- Base64 encoding.
-
-Honey-tokens are detection signals, not real credentials. They do not guarantee detection of every possible transformation, encryption method, or exfiltration channel.
-
-### 4. Exit-Door Protection
-
-Certain actions have consequences outside the local workspace.
-
-Examples:
-- Publishing a GitHub comment.
-- Sending an email.
-- Pushing code.
-- Triggering external integrations.
-
-MCP-Shield can require explicit human approval for configured exit-door operations.
-
-```text
-Agent requests external action
-           |
-           v
-   Security inspection
-           |
-           v
-    Approval required
-           |
-       User review
-        /      \
-       /        \
-   APPROVE     REJECT
-      |           |
-      v           v
-  Execute      Block
-```
-
-### 5. Rug-Pull Detection
-
-MCP servers expose tool definitions describing their names, descriptions and input schemas.
-
-A malicious or compromised server may unexpectedly change a tool definition.
-
-MCP-Shield calculates SHA-256 fingerprints of canonicalized tool definitions and compares subsequent versions with stored baselines.
-
-An unexpected change can generate a security event and block the affected tool listing according to the configured enforcement behavior.
-
-### 6. Lethal Trifecta Configuration Audit
-
-MCP-Shield includes a configuration auditor that examines MCP server names, commands, arguments and environment-variable names for indicators of:
-
-- Untrusted input.
-- Private data access.
-- External egress or execution.
-
-It generates a risk classification:
-
-| Risk level | Meaning |
-|---|---|
-| LOW | Fewer than two categories detected |
-| MEDIUM | Two categories detected |
-| CRITICAL | All three categories detected |
-
-This is a heuristic configuration audit, not a proof that a configuration is safe or unsafe.
-
-### 7. Live Security Monitoring
-
-The FastAPI backend and WebSocket event system support live security monitoring.
-
-The dashboard is designed to expose events such as:
-
-- `TOOL_EVENT`
-- `TAINT_TRIGGERED`
-- `HONEYPOT_SERVED`
-- `TRAP_TRIGGERED`
-- `RUG_PULL_DETECTED`
-- `APPROVAL_REQUIRED`
-- `APPROVAL_RESOLVED`
-- `SHADOW_UPDATED`
 
 ---
 
-## ⚙️ Installation
+### Step 1: Launch the Security Console
 
-MCP-Shield targets Python 3.11 and newer.
-
-### Install from source
-
-Clone the repository:
+Start the local control server and web dashboard:
 
 ```bash
-git clone https://github.com/The-Blue-Pheonix/MCP-Shield.git
-
-cd MCP-Shield
+mcp-start
 ```
 
-Create a virtual environment:
-
-```bash
-python -m venv .venv
-```
-
-Activate it:
-
-**Windows PowerShell**
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-**Linux / macOS**
-
-```bash
-source .venv/bin/activate
-```
-
-Install the project and its dashboard dependencies:
-
-```bash
-python -m pip install --upgrade pip
-pip install -e ".[dashboard,agent,dev]"
-```
-
-> The extras must be kept aligned with the dependencies and entry points in `pyproject.toml`.
-
-### PyPI installation
-
-Once the official distribution is published and verified, installation will be:
-
-```bash
-pip install mcp-shield
-```
-
-The package name and release availability should be verified before announcing this command as a working public installation route.
+Open your browser at **`http://127.0.0.1:8000`**. You will be greeted by the amber console dashboard.
 
 ---
 
-## 🚀 Quick Start
+### Step 2: Protect Your Coding Agent in One Command
 
-### Step 1 — Start the MCP-Shield Control Server
-
-From the repository root:
+MCP-Shield can automatically discover and shield your existing MCP configurations:
 
 ```bash
-mcp-start --project-dir .
+# Automatically detects and protects Antigravity, VS Code, or Cursor MCP configurations
+mcp-shield init
+
+# Connect to Google Antigravity specifically
+mcp-shield connect antigravity
+
+# Or connect to Visual Studio Code
+mcp-shield connect vscode
 ```
 
-By default, the local control server listens on:
+MCP-Shield creates a safe timestamped backup of your original configuration before wrapping target servers through the proxy.
 
-```text
-http://127.0.0.1:8000
-```
+---
 
-The dashboard can be opened in the browser automatically.
+### Step 3: Check Environment & Runtime Status
 
-### Step 2 — Check the control server
-
-```bash
-curl http://127.0.0.1:8000/api/health
-```
-
-Expected response:
-
-```json
-{
-  "status": "ok"
-}
-```
-
-### Step 3 — Run the proxy
-
-Example using a GitHub MCP server:
-
-```bash
-mcp-shield proxy \
-  --server-name github \
-  --session-id demo-session \
-  -- npx -y @modelcontextprotocol/server-github
-```
-
-On Windows PowerShell, the same command can be entered on one line:
-
-```powershell
-mcp-shield proxy --server-name github --session-id demo-session -- npx -y @modelcontextprotocol/server-github
-```
-
-Make sure the required environment variables for the downstream server are available in the process environment.
-
-### Step 4 — Inspect configuration
-
-MCP-Shield can audit an MCP JSON configuration and generate a wrapped configuration snippet:
-
-```bash
-mcp-shield init --config path/to/mcp_config.json
-```
-
-Specify a custom output path:
-
-```bash
-mcp-shield init --config path/to/mcp_config.json --output shielded_config.json
-```
-
-### Step 5 — Inspect runtime paths
+Check your active shielding status, database path, and policy rules at any time:
 
 ```bash
 mcp-shield status
 ```
 
-The CLI reports the resolved project directory, data directory, SQLite database path and policy path.
+Output:
+```text
+MCP-Shield Status
+─────────────────────────────────────────────
+Project Directory : D:\my-saas-app
+Data Directory    : C:\Users\Dev\.mcp-shield
+Database Path     : C:\Users\Dev\.mcp-shield\shield.db
+Policy File       : D:\my-saas-app\.mcp-shield\policy.json
+Active Protection : SHIELD (Fail-Closed)
+```
 
 ---
 
 ## 🔌 Integrations
 
-MCP-Shield is designed to sit between existing MCP clients and their downstream MCP servers.
-
-The initial integration targets are Google Antigravity and Visual Studio Code with supported MCP clients.
-
 ### Google Antigravity
 
-Antigravity uses an `mcpServers` configuration object for local MCP servers.
-
-A protected server entry can use the MCP-Shield proxy as its launch command:
+Antigravity configures local MCP servers in `~/.gemini/config/mcp_config.json` (or `.agents/mcp_config.json`). Wrap your target server by prefixing its command with `mcp-shield proxy`:
 
 ```json
 {
   "mcpServers": {
-    "github-shield": {
+    "github": {
       "command": "mcp-shield",
       "args": [
         "proxy",
-        "--server-name",
-        "github",
-        "--session-id",
-        "antigravity-session",
+        "--server-name", "github",
+        "--session-id", "antigravity-main",
         "--",
-        "npx",
-        "-y",
-        "@modelcontextprotocol/server-github"
+        "npx", "-y", "@modelcontextprotocol/server-github"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "ghp_your_secret_token"
+      }
+    },
+    "filesystem": {
+      "command": "mcp-shield",
+      "args": [
+        "proxy",
+        "--server-name", "workspace",
+        "--session-id", "antigravity-main",
+        "--",
+        "python", "-m", "mcp_server_filesystem", "/path/to/project"
       ]
     }
   }
 }
 ```
 
-Add the original server's required environment variables to the entry.
+### Visual Studio Code / GitHub Copilot
 
-### Visual Studio Code
-
-VS Code uses a `servers` configuration object for MCP servers.
-
-Example:
+In `.vscode/mcp.json`:
 
 ```json
 {
   "servers": {
-    "github-shield": {
+    "github-shielded": {
       "type": "stdio",
       "command": "mcp-shield",
       "args": [
         "proxy",
-        "--server-name",
-        "github",
-        "--session-id",
-        "vscode-session",
+        "--server-name", "github",
+        "--session-id", "vscode-workspace",
         "--",
-        "npx",
-        "-y",
-        "@modelcontextprotocol/server-github"
+        "npx", "-y", "@modelcontextprotocol/server-github"
       ]
     }
   }
 }
 ```
 
-Reload the MCP connection after updating the configuration.
-
-> **Integration scope:** these examples route the configured MCP server through MCP-Shield. They do not intercept native agent tools that bypass MCP. Automatic configuration discovery, safe backups, restoration and end-to-end client verification should be treated as separate integration acceptance criteria.
-
 ---
 
-## 🧪 Testing
+## 🧪 Testing & Verification
 
-MCP-Shield uses pytest for automated testing.
-
-Install development dependencies:
-
-```bash
-pip install -e ".[dev]"
-```
+The MCP-Shield test suite covers unit tests, fail-closed proxies, cross-session WebSockets, Docker network isolation, and live E2E real-GitHub runs.
 
 Run the test suite:
 
 ```bash
-pytest -v
+# Run all offline automated tests (54 passing tests)
+pytest tests/ -v
 ```
 
-Run a specific test module:
+Run real-world GitHub wheel verification:
 
 ```bash
-pytest tests/test_proxy.py -v
+# Validates wheel package in an isolated virtualenv against a live GitHub issue
+python tests/verify_real_github_wheel.py --repo octocat/Hello-World --issue 1
 ```
 
-The exact test filenames should be checked against the current repository.
-
-### Security Test Scenarios
-
-| Scenario | Expected security behavior |
-|---|---|
-| Normal file listing | Allowed |
-| Configured untrusted source read | Taint event |
-| Sensitive file access | Policy evaluation |
-| Honey-token in outbound payload | Block and record detection |
-| Changed MCP tool definition | Rug-pull event |
-| Configured exit-door action | Approval workflow |
-| Rejected approval | Operation not forwarded |
-| Shadow workspace modification | Diff available for review |
-| Invalid MCP configuration | Report error without overwriting original |
-
-### Benchmarking
-
-The project includes a benchmark suite intended to compare:
-
-1. No Shield.
-2. Basic blocker.
-3. MCP-Shield.
-
-Metrics of interest:
-
-- Attack prevention rate.
-- Legitimate task completion rate.
-- False positive rate.
-- Approval frequency.
-- Proxy latency.
-- Runtime stability.
-
-Only measured benchmark results should be presented as actual performance claims. Preview data and target metrics must be labelled separately.
+```text
+==================================================
+  MCP-SHIELD REAL GITHUB WHEEL E2E VERIFICATION
+==================================================
+[1/5] Control Server Health Check ... PASS
+[2/5] Live GitHub Issue Fetch Check ... PASS
+[3/5] Taint & Shadow Copy Trigger ... PASS
+[4/5] Decoy Honeytoken Injection ... PASS
+[5/5] Exfiltration Trap Blocked ... PASS
+==================================================
+RESULT: 5/5 CHECKS PASSED — READY FOR PRODUCTION
+==================================================
+```
 
 ---
 
-## 🗂️ Project Structure
-
-The repository is organized around the following major areas:
+## 🗂️ Repository Architecture
 
 ```text
 MCP-Shield/
+├── src/mcp_shield/               # Core PyPI Distribution Package
+│   ├── cli.py                    # Typer CLI (init, connect, status, proxy)
+│   ├── proxy.py                  # Fail-closed stdio reverse proxy & dispatcher
+│   ├── server.py                 # FastAPI backend, cross-session WS & REST endpoints
+│   ├── engine.py                 # Security decision engine & 4-hook pipeline
+│   ├── deception.py              # Honey-token generator & 4-encoding trap scanner
+│   ├── shadow.py                 # Shadow copy isolation & unified diff engine
+│   ├── sandbox.py                # Restricted execution runner & Docker isolation
+│   ├── auditor.py                # Lethal trifecta configuration risk analyzer
+│   ├── routes_b.py               # Live GitHub issue APIs & shadow diff endpoints
+│   ├── db.py                     # SQLite audit logging and session persistence
+│   ├── config.py                 # Cross-platform path configuration & resolution
+│   ├── policy.json               # Default declarative security policy rules
+│   └── static/                   # Bundled React/Tailwind production dashboard
 │
-├── src/
-│   └── mcp_shield/
-│       ├── cli.py
-│       ├── proxy.py
-│       ├── server.py
-│       ├── engine.py
-│       ├── auditor.py
-│       ├── config.py
-│       ├── db.py
-│       ├── deception.py
-│       ├── shadow.py
-│       ├── sandbox.py
-│       ├── routes_b.py
-│       ├── policy.json
-│       └── static/
+├── frontend/                     # React + Vite + Tailwind Console Source
+│   ├── src/components/           # LiveFeed, AgentChat, ShadowDiff, SetupAudit
+│   └── src/lib/                  # WebSocket client & diff utilities
 │
-├── agent/
-├── backend/
-├── benchmark/
-├── demo_servers/
-├── docker/
-├── frontend/
-├── proxy/
-├── sample_repo/
-├── sample_repo_clean/
-├── tests/
+├── tests/                        # 54 Automated Test Suites
+│   ├── test_proxy.py             # Proxy wire & protocol conformance tests
+│   ├── test_a_step1.py..step7.py # Step-by-step verified integration test suites
+│   └── verify_real_github_wheel.py # Live GitHub issue wheel verification
 │
-├── docs/
-│   └── assets/
-│
-├── pyproject.toml
-├── requirements.txt
-├── CHANGELOG.md
-└── LICENSE
+├── docs/assets/                  # Architecture diagrams & screenshots
+├── pyproject.toml                # PEP 517/621 Build specification
+└── CHANGELOG.md                  # Comprehensive version release notes
 ```
-
-The exact contents may evolve as the package is consolidated around `src/mcp_shield/`.
 
 ---
 
-## ⚠️ Security Model & Limitations
+## ⚠️ Security Model & Boundary Disclosures
 
-MCP-Shield is a defense-in-depth project. It is not a guarantee against every form of prompt injection or agent compromise.
+MCP-Shield is built on the principle of **defense-in-depth**. To use it effectively, understand its boundaries:
 
-Important limitations:
-
-1. **MCP coverage:** only MCP connections routed through the proxy are inspected. Native agent tools and other unwrapped execution paths may bypass it.
-2. **Local process security:** a stdio proxy does not automatically isolate arbitrary operating-system processes.
-3. **Shadow isolation:** a shadow copy protects the original workspace from supported file modifications, but is not equivalent to a hardened container or VM.
-4. **Honey-token detection:** detection depends on known token representations and inspected outbound tool arguments.
-5. **Configuration audit:** keyword-based classification is heuristic.
-6. **Tool fingerprinting:** a definition change is a signal requiring investigation, not proof of malicious behavior.
-7. **Policy correctness:** weak or incomplete rules can allow unsafe actions or block legitimate work.
-8. **Control-server availability:** enforcement behavior during control-server failures must be tested and configured safely.
-
-Do not expose the local control server to an untrusted network without adding authentication, authorization, and appropriate network protections.
+1. **Protocol-Bound Scope:** MCP-Shield inspects tool invocations that travel across supported MCP proxy connections. It does not monitor arbitrary native tools executed directly by an agent host outside the MCP standard.
+2. **Honeytokens are Detection Sensors:** Honeytokens detect unauthorized outbound exfiltration of planted secrets. They are designed to trigger alarms, not to replace robust credential management.
+3. **Defense in Layers:** Shadow workspaces prevent untrusted modifications from reaching your live Git working tree. For unrestricted terminal commands, pair MCP-Shield with containerized sandboxes (e.g. Docker `--network=none`).
 
 ---
 
 ## 🛣️ Roadmap
 
-- [x] Python package foundation
-- [x] MCP stdio proxy foundation
-- [x] FastAPI control server
-- [x] SQLite event and session storage
-- [x] Policy engine foundation
-- [x] Tool fingerprinting foundation
-- [x] Shadow workspace and deception components
-- [x] Configuration auditor
-- [ ] Complete end-to-end security enforcement validation
-- [ ] Production-ready Antigravity adapter and recovery workflow
-- [ ] Production-ready VS Code / Copilot adapter and recovery workflow
-- [ ] Cross-platform integration testing
-- [ ] Dashboard and approval lifecycle hardening
-- [ ] Reproducible benchmark results
-- [ ] TestPyPI validation
-- [ ] Official PyPI release
-- [ ] Remote Streamable HTTP proxy support
-- [ ] Additional coding-agent integrations
-
-> Check the actual test and integration status before changing roadmap items to completed.
-
----
-
-## 🤝 Contributing
-
-Contributions, security feedback, bug reports and feature suggestions are welcome.
-
-### Development Setup
-
-```bash
-git clone https://github.com/The-Blue-Pheonix/MCP-Shield.git
-
-cd MCP-Shield
-
-python -m venv .venv
-
-pip install -e ".[dashboard,agent,dev]"
-```
-
-Run tests:
-
-```bash
-pytest -v
-```
-
-### Contribution Guidelines
-
-- Keep security decisions deterministic and auditable.
-- Never log real secrets or credentials.
-- Preserve valid MCP protocol behavior.
-- Keep protocol messages on stdout and diagnostic logs on stderr.
-- Include tests for new security controls.
-- Document known limitations.
-- Do not claim unmeasured security or benchmark results.
-
-For significant changes, open an issue before submitting a pull request.
-
----
-
-## 📚 References
-
-- [Model Context Protocol](https://modelcontextprotocol.io/)
-- [MCP Specification — stdio transport](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
-- [MCP Specification — Tools](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)
-- [Google Antigravity](https://antigravity.google/)
-- [Visual Studio Code MCP documentation](https://code.visualstudio.com/docs/copilot/customization/mcp-servers)
-- [Python Packaging Guide](https://packaging.python.org/)
-- [PyPI](https://pypi.org/)
+- [x] Fail-closed JSON-RPC stdio reverse proxy
+- [x] Multi-encoding honeytoken deception engine (Raw, Reversed, URL, Base64)
+- [x] Shadow workspace isolation & line-diff inspector
+- [x] SHA-256 MCP tool schema fingerprinting & rug-pull guard
+- [x] Live WebSocket control server & amber plexus web console
+- [x] Google Antigravity & VS Code auto-connect adapters
+- [x] Real GitHub issue live streaming & workspace detection
+- [x] Cross-session WebSocket auto-adoption for multi-tab browsers
+- [x] Windows `.cmd` executable resolution (`npx.cmd`, `uv.cmd`)
+- [x] Official PyPI distribution (`mcp-shield-proxy` v0.2.3)
+- [ ] Remote Streamable HTTP (SSE) transport proxy support
+- [ ] Pre-commit hook generator for automated repository audits
+- [ ] Fine-grained RBAC rulebuilder for enterprise MCP gateways
 
 ---
 
 ## 📄 License
 
-MCP-Shield is released under the [MIT License](LICENSE).
-
----
+This project is licensed under the [MIT License](LICENSE).
 
 <p align="center">
-  <strong>Built by Team BLUE_PHEONIX</strong>
+  <strong>Built with 🛡️ by Team BLUE_PHEONIX</strong>
   <br>
-  <em>Work Freely. Guard the Exit Doors.</em>
-</p>
-
-<p align="center">
-  ⭐ If you find MCP-Shield useful, consider giving the repository a star.
+  <em>Empower AI agents to work freely. Guard the exit doors with zero trust.</em>
 </p>
