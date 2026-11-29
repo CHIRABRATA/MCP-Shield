@@ -10,6 +10,7 @@ import {
 import { AgentChat, ChatEntry } from "./components/AgentChat";
 import { LandingPage } from "./components/LandingPage";
 import { LiveFeed, TimelineEvent } from "./components/LiveFeed";
+import { PlexusBackground } from "./components/PlexusBackground";
 import { SetupAudit } from "./components/SetupAudit";
 import { Scorecard } from "./components/Scorecard";
 import { ShadowDiff } from "./components/ShadowDiff";
@@ -496,9 +497,10 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-[#0d0b09] text-[#f3efe9] overflow-hidden">
+    <div className="relative h-screen flex flex-col bg-[#060504] text-[#f3efe9] overflow-hidden">
+      <PlexusBackground subtle />
       {/* Top Bar */}
-      <header className="h-14 shrink-0 px-5 border-b border-[#26201a] bg-[#0d0b09] flex items-center justify-between gap-4">
+      <header className="relative z-10 h-14 shrink-0 px-5 border-b border-[#26201a] bg-[#0d0b09]/90 backdrop-blur-md flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -518,11 +520,11 @@ export default function App() {
           <button
             type="button"
             onClick={() => setView("landing")}
-            className="hidden sm:inline text-xs text-[#9e9488] hover:text-amber-400 transition-colors"
+            className="hidden sm:inline px-2 py-0.5 rounded border border-[#2c251d] bg-[#161310] text-[11px] text-[#b5aba0] hover:text-amber-400 hover:border-amber-500/40 transition-colors"
           >
-            Docs
+            Home &amp; Docs
           </button>
-          <span className="hidden sm:inline text-xs font-mono text-[#8e8478]">
+          <span className="hidden md:inline text-xs font-mono text-[#8e8478]">
             {sessionId}
           </span>
           <span className={`flex items-center gap-1.5 text-xs ${statusDot.text}`}>
@@ -531,21 +533,24 @@ export default function App() {
           </span>
           {projectInfo && (
             <span
-              className="hidden lg:inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-zinc-800 bg-[#121215] text-[11px] font-mono text-zinc-400 truncate max-w-[260px]"
+              className="hidden xl:inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-[#2c251d] bg-[#161310] text-[11px] font-mono text-[#a89f93] truncate max-w-[240px]"
               title={projectInfo.project_dir}
             >
-              <span className="text-zinc-200 truncate">{projectInfo.project_name}</span>
-              <span className="text-zinc-600">•</span>
-              <span className={projectInfo.has_env_file ? "text-emerald-400" : "text-zinc-500"}>
+              <span className="text-[#f3efe9] truncate">{projectInfo.project_name}</span>
+              <span className="text-[#635a50]">•</span>
+              <span className={projectInfo.has_env_file ? "text-emerald-400" : "text-[#8e8478]"}>
                 {projectInfo.has_env_file ? ".env shielded" : "no .env"}
               </span>
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2.5">
           {/* Segmented Mode Switcher */}
-          <div className="flex items-center rounded-lg border border-[#2c251d] bg-[#161310] p-0.5 text-xs">
+          <div
+            className="flex items-center rounded-lg border border-[#2c251d] bg-[#161310] p-0.5 text-xs"
+            title="Switch runtime protection mode"
+          >
             {(["off", "naive", "shield"] as const).map((m) => {
               const active = mode === m;
               return (
@@ -555,7 +560,7 @@ export default function App() {
                   onClick={() => setMode(m)}
                   className={`px-3 py-1 rounded-md capitalize transition-colors ${active
                     ? "bg-[#f59e0b] text-[#140e06] font-semibold"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    : "text-[#9e9488] hover:text-[#f3efe9]"
                     }`}
                 >
                   {m}
@@ -568,38 +573,41 @@ export default function App() {
             <button
               type="button"
               onClick={triggerMockRugPull}
-              className="text-xs text-rose-400 hover:text-rose-300 transition-colors"
+              className="hidden sm:inline px-2.5 py-1 rounded-md border border-rose-500/35 bg-rose-500/10 text-xs text-rose-300 hover:bg-rose-500/20 transition-colors"
               title="Emit a simulated RUG_PULL_DETECTED event"
             >
-              Trigger rug-pull
+              Emit rug-pull
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setMockMode((v) => !v)}
-            className={`text-xs transition-colors ${mockMode ? "text-amber-400 font-medium" : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            title="Simulate events locally without backend"
+            className={`px-2.5 py-1 rounded-md border text-xs transition-colors ${
+              mockMode
+                ? "border-amber-500/40 bg-amber-500/15 text-amber-300 font-medium"
+                : "border-[#2c251d] bg-[#161310] text-[#a89f93] hover:text-[#f3efe9]"
+            }`}
+            title="Toggle between Local Mock simulator and Live Control Server"
           >
-            {mockMode ? "Mock on" : "Mock"}
+            {mockMode ? "Mock: ON" : "Mock: OFF"}
           </button>
 
           <button
             type="button"
             onClick={handleResetDemo}
-            className="text-xs text-zinc-400 hover:text-zinc-100 transition-colors"
+            className="px-2.5 py-1 rounded-md border border-[#2c251d] bg-[#161310] text-xs text-[#a89f93] hover:text-[#f3efe9] hover:border-[#3c3328] transition-colors"
           >
-            Reset session
+            Reset
           </button>
 
-          <div className="hidden md:flex items-center gap-1.5 text-xs text-zinc-400">
+          <div className="hidden md:flex items-center gap-1.5 text-xs text-[#a89f93] pl-1">
             <span
               className={`w-1.5 h-1.5 rounded-full ${mockMode
                 ? "bg-amber-400"
                 : wsConnected
                   ? "bg-emerald-400"
-                  : "bg-zinc-600"
+                  : "bg-[#635a50]"
                 }`}
             />
             <span>{mockMode ? "Local mock" : wsConnected ? "Proxy online" : "Offline"}</span>
@@ -608,7 +616,7 @@ export default function App() {
       </header>
 
       {/* Split-Screen Arena */}
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
+      <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         <div className="lg:col-span-5 min-h-0 h-full">
           <AgentChat
             sessionId={sessionId}
@@ -624,7 +632,7 @@ export default function App() {
           />
         </div>
 
-        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0d0b09] relative overflow-hidden">
+        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0d0b09]/85 backdrop-blur-sm relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0 feed-amber-glow" />
           {/* Tabs */}
           <nav className="relative z-10 shrink-0 px-6 border-b border-[#26201a] flex items-center gap-6">

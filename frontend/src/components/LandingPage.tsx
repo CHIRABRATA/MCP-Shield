@@ -169,6 +169,12 @@ export function LandingPage({ onOpenConsole }: LandingPageProps) {
               Architecture
             </a>
             <a
+              href="#antigravity-flow"
+              className="hidden md:inline text-[#b7aa99] hover:text-amber-400 transition-colors"
+            >
+              Antigravity Flow
+            </a>
+            <a
               href="#docs"
               className="hidden md:inline text-[#b7aa99] hover:text-amber-400 transition-colors"
             >
@@ -345,6 +351,82 @@ export function LandingPage({ onOpenConsole }: LandingPageProps) {
                 </div>
               );
             })}
+          </div>
+        </section>
+
+        {/* User Flow in Antigravity */}
+        <section id="antigravity-flow" className="max-w-6xl mx-auto px-6 py-10">
+          <div className="rounded-2xl border border-[#2f251b] bg-[#0e0b08]/90 backdrop-blur-md p-6 md:p-8 space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400">
+                  End-to-End Workflow
+                </div>
+                <h2 className="text-2xl font-bold text-[#faf6f0]">
+                  User Flow in Antigravity
+                </h2>
+                <p className="text-xs sm:text-sm text-[#9e907f] max-w-2xl">
+                  Protect your Antigravity IDE / Agent MCP servers in under a minute without
+                  rewriting unrelated config entries.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenConsole("audit")}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-xs font-medium transition-colors"
+              >
+                <span>Test Config in Setup Audit</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  step: "01",
+                  title: "Initialize Runtime",
+                  cmd: "mcp-shield init",
+                  desc: "Creates OS-appropriate config, data, log, and backup directories plus the SQLite WAL database idempotently.",
+                },
+                {
+                  step: "02",
+                  title: "Connect Antigravity",
+                  cmd: "mcp-shield connect antigravity --verify",
+                  desc: "Detects ~/.gemini/config/mcp_config.json and .agents/mcp_config.json, backs up safely, and wraps selected mcpServers.",
+                },
+                {
+                  step: "03",
+                  title: "Run Agent Normally",
+                  cmd: "mcp-start --project-dir .",
+                  desc: "Every tools/list & tools/call passes through mcp-shield proxy fail-closed. Tainted writes go to temp_shadows/ with decoy .env.",
+                },
+                {
+                  step: "04",
+                  title: "Review, Merge or Restore",
+                  cmd: "mcp-shield disconnect antigravity --restore-backup",
+                  desc: "Inspect live activity & shadow diffs in the Control Panel, merge clean patches, or restore your original config anytime.",
+                },
+              ].map((flow) => (
+                <div
+                  key={flow.step}
+                  className="rounded-xl border border-[#2a2118] bg-[#130f0b]/95 p-4 flex flex-col justify-between space-y-3"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-mono font-bold text-amber-400">
+                        STEP {flow.step}
+                      </span>
+                      <CopyButton text={flow.cmd} />
+                    </div>
+                    <h3 className="text-sm font-semibold text-[#f8f4ee]">{flow.title}</h3>
+                    <p className="text-xs text-[#9b8e7e] leading-relaxed">{flow.desc}</p>
+                  </div>
+                  <pre className="p-2 rounded-lg bg-[#080604] border border-[#241c14] text-[10px] font-mono text-amber-300 overflow-x-auto">
+                    {flow.cmd}
+                  </pre>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
