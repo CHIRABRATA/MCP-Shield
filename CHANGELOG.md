@@ -2,6 +2,12 @@
 
 All notable changes to **MCP-Shield** are documented in this file.
 
+## [0.2.0] - 2026-11-29
+
+### Added
+- **Updated Web Console & Amber Plexus Landing Page**: Refreshed `src/mcp_shield/static/` assets with interactive landing page, CLI/package docs, and live WebSocket security console.
+- **Documentation & Type Metadata**: Added comprehensive `README.md` with architectural diagrams and `src/mcp_shield/py.typed` PEP 561 marker.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

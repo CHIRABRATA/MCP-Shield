@@ -3,8 +3,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mcp-shield"
-version = "0.1.0"
+name = "mcp-shield-proxy"
+version = "0.2.0"
 description = "Runtime security gateway, shadow isolation, and honeytoken deception for the Model Context Protocol (MCP)."
 readme = "README.md"
 license = { file = "LICENSE" }
