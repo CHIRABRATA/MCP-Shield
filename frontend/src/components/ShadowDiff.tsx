@@ -3,7 +3,6 @@ import { API_BASE, ShadowDiffFile } from "../types";
 
 interface ShadowDiffProps {
   sessionId: string;
-  targetDir?: string;
   refreshSignal: number;
   mockMode: boolean;
   mockFiles: ShadowDiffFile[];
@@ -22,7 +21,6 @@ function countDiffStats(diff: string): { added: number; removed: number } {
 
 export function ShadowDiff({
   sessionId,
-  targetDir,
   refreshSignal,
   mockMode,
   mockFiles,
@@ -132,14 +130,7 @@ export function ShadowDiff({
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-semibold text-zinc-100">Shadow copy</h2>
-            {targetDir && (
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#161310] border border-[#2c251d] text-[#c8bfb3]">
-                Protecting: {targetDir.split(/[\\/]/).filter(Boolean).pop() || targetDir}
-              </span>
-            )}
-          </div>
+          <h2 className="text-base font-semibold text-zinc-100">Shadow copy</h2>
           <p className="text-xs text-zinc-400 max-w-lg leading-relaxed">
             While the session is tainted, the agent&apos;s file writes land in a sandbox copy.
             Your real repo stays untouched until you merge.

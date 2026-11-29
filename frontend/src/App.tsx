@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Shield } from "lucide-react";
 import {
-  getIssues,
   getProjectInfo,
   resetDemo,
   resolveApproval,
@@ -16,7 +15,6 @@ import { ShadowDiff } from "./components/ShadowDiff";
 import {
   API_BASE,
   ApprovalRequiredData,
-  IssuesResponse,
   ProjectInfo,
   RightTab,
   SessionStatus,
@@ -48,24 +46,6 @@ export default function App() {
   const [diffRefreshSignal, setDiffRefreshSignal] = useState(0);
   const [mockDiffFiles, setMockDiffFiles] = useState<ShadowDiffFile[]>([]);
   const [projectInfo, setProjectInfo] = useState<ProjectInfo | null>(null);
-  const [issuesData, setIssuesData] = useState<IssuesResponse | null>(null);
-  const [issuesLoading, setIssuesLoading] = useState(false);
-  const [issuesError, setIssuesError] = useState<string | null>(null);
-
-  const refreshIssues = useCallback(async () => {
-    setIssuesLoading(true);
-    setIssuesError(null);
-    try {
-      const res = await getIssues();
-      setIssuesData(res);
-    } catch (err) {
-      setIssuesError(
-        err instanceof Error ? err.message : "Failed to load issues"
-      );
-    } finally {
-      setIssuesLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -76,11 +56,10 @@ export default function App() {
       .catch(() => {
         // Fallback gracefully if backend /api/project/info is unavailable
       });
-    refreshIssues();
     return () => {
       active = false;
     };
-  }, [refreshIssues]);
+  }, []);
 
   const handleWsEvent = useCallback((ev: WsEvent) => {
     const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -592,10 +571,6 @@ export default function App() {
             isRunning={isRunning}
             onRunPrompt={handleRunPrompt}
             mockMode={mockMode}
-            issuesData={issuesData}
-            issuesLoading={issuesLoading}
-            issuesError={issuesError}
-            onRefreshIssues={refreshIssues}
           />
         </div>
 
@@ -644,7 +619,6 @@ export default function App() {
             {activeTab === "diff" && (
               <ShadowDiff
                 sessionId={sessionId}
-                targetDir={issuesData?.target_dir ?? projectInfo?.project_dir}
                 refreshSignal={diffRefreshSignal}
                 mockMode={mockMode}
                 mockFiles={mockDiffFiles}
