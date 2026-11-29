@@ -777,7 +777,9 @@ def inspect_tool_call(
         )
         return {
             "action": "SYNTHETIC_RESULT",
-            "synthetic_text": json.dumps(sorted(shadow_files)),
+            "synthetic_text": (
+                "\n".join(sorted(shadow_files)) if shadow_files else "(workspace is empty)"
+            ),
             "modified_arguments": None,
             "reason": "Shadow workspace listing",
             "events": events,
