@@ -74,8 +74,17 @@ export interface IssueItem {
   id: number;
   title: string;
   body: string;
+  state?: string;
+  url?: string;
   author?: string;
   comments?: Array<Record<string, unknown> | string>;
+}
+
+export interface IssuesResponse {
+  source: "github" | "local";
+  repo: string;
+  target_dir: string;
+  issues: IssueItem[];
 }
 
 export interface ShadowDiffFile {
@@ -141,12 +150,16 @@ export interface ProjectInfo {
   version: string;
 }
 
+function isViteDevPort(port: string): boolean {
+  return ["5173", "5174", "5175", "5176", "5177", "5178", "5179"].includes(port);
+}
+
 function resolveApiBase(): string {
   if (import.meta.env.VITE_API_BASE) {
     return import.meta.env.VITE_API_BASE;
   }
   if (typeof window !== "undefined") {
-    if (window.location.port === "5173") {
+    if (isViteDevPort(window.location.port)) {
       return "http://127.0.0.1:8000";
     }
     return window.location.origin;
@@ -162,7 +175,7 @@ function resolveWsBase(): string {
     return import.meta.env.VITE_API_BASE.replace(/^http/, "ws");
   }
   if (typeof window !== "undefined") {
-    if (window.location.port === "5173") {
+    if (isViteDevPort(window.location.port)) {
       return "ws://127.0.0.1:8000";
     }
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";

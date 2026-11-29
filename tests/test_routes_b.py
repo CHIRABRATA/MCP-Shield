@@ -205,8 +205,12 @@ def test_auditor_spec_mappings_and_cwd_preservation() -> None:
 def test_malformed_issues_json_returns_empty_list(
     isolated_routes: tuple[TestClient, Path, Path],
 ) -> None:
-    client, _, issues_file = isolated_routes
+    client, sample_dir, issues_file = isolated_routes
     issues_file.write_text("{corrupt json", encoding="utf-8")
     res = client.get("/api/issues")
     assert res.status_code == 200
-    assert res.json() == {"issues": []}
+    body = res.json()
+    assert body["source"] == "local"
+    assert body["repo"] == "local/sample_repo"
+    assert body["target_dir"] == str(sample_dir)
+    assert body["issues"] == []

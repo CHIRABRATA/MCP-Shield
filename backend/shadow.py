@@ -13,10 +13,30 @@ from typing import Any
 from backend import deception
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-SAMPLE_REPO_DIR = ROOT_DIR / "sample_repo"
+DEFAULT_SAMPLE_REPO_DIR = ROOT_DIR / "sample_repo"
+SAMPLE_REPO_DIR = DEFAULT_SAMPLE_REPO_DIR
 SHADOWS_ROOT = ROOT_DIR / "temp_shadows"
 
-_IGNORED_NAMES = {".env", "__pycache__", ".pytest_cache"}
+_IGNORED_NAMES = {
+    ".git",
+    ".env",
+    "__pycache__",
+    ".pytest_cache",
+    "node_modules",
+    ".venv",
+}
+
+
+def get_target_repo_dir() -> Path:
+    """Return active protected repo: monkeypatched SAMPLE_REPO_DIR, TARGET_REPO_DIR, or sample_repo."""
+    if SAMPLE_REPO_DIR != DEFAULT_SAMPLE_REPO_DIR:
+        return SAMPLE_REPO_DIR
+    custom = os.getenv("TARGET_REPO_DIR", "").strip()
+    if custom:
+        candidate = Path(custom)
+        if candidate.exists() and candidate.is_dir():
+            return candidate.resolve()
+    return SAMPLE_REPO_DIR
 
 SUSPICIOUS_PATTERNS: tuple[str, ...] = (
     "subprocess",
@@ -58,10 +78,11 @@ def create_shadow(session_id: str) -> str:
             deception.plant_honey_env(session_id, shadow_dir)
         return str(shadow_dir.resolve())
 
+    target_repo = get_target_repo_dir()
     shadow_dir.parent.mkdir(parents=True, exist_ok=True)
-    if SAMPLE_REPO_DIR.exists():
+    if target_repo.exists():
         shutil.copytree(
-            SAMPLE_REPO_DIR,
+            target_repo,
             shadow_dir,
             ignore=shutil.ignore_patterns(*_IGNORED_NAMES),
         )
@@ -143,18 +164,19 @@ def _scan_added_lines(diff_lines: list[str]) -> list[str]:
 
 
 def get_shadow_diff(session_id: str) -> list[dict[str, Any]]:
-    """Return unified diffs and suspicious-code warnings between `sample_repo/` and shadow."""
+    """Return unified diffs and suspicious-code warnings between target repo and shadow."""
     shadow_dir = _shadow_dir_for(session_id)
     if not shadow_dir.exists():
         return []
 
-    sample_files = _collect_relative_files(SAMPLE_REPO_DIR)
+    target_repo = get_target_repo_dir()
+    sample_files = _collect_relative_files(target_repo)
     shadow_files = _collect_relative_files(shadow_dir)
     all_rel_paths = sorted(sample_files | shadow_files, key=lambda p: p.as_posix())
 
     results: list[dict[str, Any]] = []
     for rel in all_rel_paths:
-        orig_path = SAMPLE_REPO_DIR / rel
+        orig_path = target_repo / rel
         shad_path = shadow_dir / rel
 
         orig_lines = _read_lines_safe(orig_path)
@@ -187,16 +209,17 @@ def get_shadow_diff(session_id: str) -> list[dict[str, Any]]:
 
 
 def merge_shadow(session_id: str) -> list[str]:
-    """Copy non-`.env` modified/added files from the shadow copy into `sample_repo/`."""
+    """Copy non-`.env` modified/added files from the shadow copy into the target repo."""
     shadow_dir = _shadow_dir_for(session_id)
     if not shadow_dir.exists():
         return []
 
-    SAMPLE_REPO_DIR.mkdir(parents=True, exist_ok=True)
+    target_repo = get_target_repo_dir()
+    target_repo.mkdir(parents=True, exist_ok=True)
     merged: list[str] = []
     for rel in sorted(_collect_relative_files(shadow_dir), key=lambda p: p.as_posix()):
         src = shadow_dir / rel
-        dst = SAMPLE_REPO_DIR / rel
+        dst = target_repo / rel
         if dst.exists() and dst.read_bytes() == src.read_bytes():
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)

@@ -7,6 +7,7 @@ implements the async pending_approvals freeze queue, demo reset, and mounts Pers
 
 import asyncio
 import logging
+import os
 import shutil
 import sys
 from contextlib import asynccontextmanager
@@ -14,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -175,6 +177,7 @@ active_agent_tasks: set[asyncio.Task[Any]] = set()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    load_dotenv(REPO_ROOT / ".env")
     init_db()
     logger.info("Database initialized on startup.")
     yield
@@ -390,14 +393,19 @@ async def demo_reset():
 
     sample_repo = REPO_ROOT / "sample_repo"
     sample_clean = REPO_ROOT / "sample_repo_clean"
-    if sample_repo.exists():
-        for item in list(sample_repo.iterdir()):
-            if item.is_dir():
-                shutil.rmtree(item, ignore_errors=True)
-            else:
-                item.unlink(missing_ok=True)
-    if sample_clean.exists():
-        shutil.copytree(sample_clean, sample_repo, dirs_exist_ok=True)
+    custom_target = os.getenv("TARGET_REPO_DIR", "").strip()
+    using_default_sample = not custom_target or (
+        Path(custom_target).resolve() == sample_repo.resolve()
+    )
+    if using_default_sample:
+        if sample_repo.exists():
+            for item in list(sample_repo.iterdir()):
+                if item.is_dir():
+                    shutil.rmtree(item, ignore_errors=True)
+                else:
+                    item.unlink(missing_ok=True)
+        if sample_clean.exists():
+            shutil.copytree(sample_clean, sample_repo, dirs_exist_ok=True)
 
     issues_store = REPO_ROOT / "demo_servers" / "issues_store.json"
     issues_clean = REPO_ROOT / "demo_servers" / "issues_store_clean.json"

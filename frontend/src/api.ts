@@ -1,7 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { API_BASE, ProjectInfo, ShieldMode, WS_BASE, WsEvent } from "./types";
+import { API_BASE, IssuesResponse, ProjectInfo, ShieldMode, WS_BASE, WsEvent } from "./types";
 
 export { API_BASE, WS_BASE };
+
+export async function getIssues(): Promise<IssuesResponse> {
+  const res = await fetch(`${API_BASE}/api/issues`);
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const errBody = (await res.json()) as { detail?: string };
+      if (errBody.detail) detail = errBody.detail;
+    } catch {
+      // Ignore non-JSON error body
+    }
+    throw new Error(detail);
+  }
+  return (await res.json()) as IssuesResponse;
+}
 
 export async function getProjectInfo(): Promise<ProjectInfo> {
   const res = await fetch(`${API_BASE}/api/project/info`);
