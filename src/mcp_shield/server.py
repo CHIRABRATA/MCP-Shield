@@ -143,24 +143,33 @@ class ConnectionManager:
                 del self.active_connections[session_id]
 
     async def broadcast(self, session_id: str, message: dict[str, Any]) -> None:
-        """Broadcast to session-specific subscribers, falling back to all open tabs."""
-        # Always inject session_id so the UI badge can auto-adopt it
+        """Broadcast to session-specific subscribers, falling back to all open tabs.
+
+        Always injects ``session_id`` into the message so the React badge can
+        auto-adopt the proxy's real session on the first incoming event.
+
+        Fallback rule: if *no* tab is currently subscribed to ``session_id``
+        (e.g. the browser was refreshed and got a new generated session ID while
+        mcp-shield.exe / Antigravity keeps sending on the original
+        ``antigravity-<project>`` or ``sess-xxxxxxxx`` session), push to every
+        currently-open WebSocket connection so the UI still receives live events.
+        """
         message = {**message, "session_id": session_id}
         targets: list[WebSocket] = list(self.active_connections.get(session_id, []))
         if not targets:
-            # No tab is listening on this exact session — push to every open tab
             targets = [ws for conns in self.active_connections.values() for ws in conns]
         for ws in list(targets):
+            # Identify the sid this socket belongs to for clean-up on failure
+            owning_sid = session_id
+            if session_id not in self.active_connections or ws not in self.active_connections.get(session_id, []):
+                for sid, conns in self.active_connections.items():
+                    if ws in conns:
+                        owning_sid = sid
+                        break
             try:
                 await ws.send_json(message)
             except Exception:
-                # Dead socket — clean up quietly
-                for sid, conns in list(self.active_connections.items()):
-                    if ws in conns:
-                        conns.remove(ws)
-                        if not conns:
-                            del self.active_connections[sid]
-                        break
+                self.disconnect(owning_sid, ws)
 
     async def broadcast_envelope(
         self, session_id: str, event_type: str, data: dict[str, Any]

@@ -2,6 +2,13 @@
 
 All notable changes to **MCP-Shield** are documented in this file.
 
+## [0.2.3] - 2026-11-29
+
+### Fixed
+- **`ConnectionManager.broadcast()` dead-socket cleanup** (`server.py`): On send failure during a cross-session fallback broadcast, `disconnect()` is now called with the socket's *actual* owning `session_id` (not the proxy's session_id), keeping `active_connections` consistent.
+- **Windows `.cmd` executable resolution** (`proxy.py`): `run_proxy` now calls `shutil.which(target_cmd[0])` before `asyncio.create_subprocess_exec`; commands like `npx`, `uv`, or `uvx` automatically resolve to `npx.cmd` / `uv.cmd` on Windows, eliminating `FileNotFoundError`.
+- **5 unit tests** (`tests/test_a_step7.py`): Covers exact-session delivery, cross-session fallback, dead-socket cleanup by owning sid, Windows `.cmd` resolution, and `which()`-returns-None passthrough.
+
 ## [0.2.2] - 2026-11-29
 
 ### Added & Fixed
