@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { API_BASE, ShieldMode, WS_BASE, WsEvent } from "./types";
+import { API_BASE, ProjectInfo, ShieldMode, WS_BASE, WsEvent } from "./types";
+
+export { API_BASE, WS_BASE };
+
+export async function getProjectInfo(): Promise<ProjectInfo> {
+  const res = await fetch(`${API_BASE}/api/project/info`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as ProjectInfo;
+}
 
 export async function runAgent(
   sessionId: string,
