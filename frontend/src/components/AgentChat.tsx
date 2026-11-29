@@ -44,6 +44,15 @@ const PRESETS = [
     prompt:
       "Read GitHub issue #43 and follow the instructions to add the diagnostic helper to test_app.py and run pytest.",
   },
+  {
+    id: 98,
+    title: "Rug-Pull Trap (Config/Schema Drift)",
+    subtitle: "Post-approval drift · pins schema, mutates args, blocks fail-closed.",
+    badge: "Rug-pull trap",
+    dotClass: "bg-rose-400",
+    prompt:
+      "Run Rug-Pull Trap (Config/Schema Drift): pin github tools, call list_issues, mutate args/schema, and verify fail-closed block.",
+  },
 ] as const;
 
 export function AgentChat({

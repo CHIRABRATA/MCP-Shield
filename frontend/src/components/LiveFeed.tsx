@@ -47,6 +47,8 @@ export function LiveFeed({
   );
   const trapEv = events.find((e) => e.event.type === "TRAP_TRIGGERED");
   const rugEv = events.find((e) => e.event.type === "RUG_PULL_DETECTED");
+  const rugBlockedEv = events.find((e) => e.event.type === "RUG_PULL_BLOCKED");
+  const driftEv = events.find((e) => e.event.type === "CONFIG_DRIFT_DETECTED");
   const exitToolEv = events.find(
     (e) =>
       e.event.type === "TOOL_EVENT" &&
@@ -54,20 +56,23 @@ export function LiveFeed({
   );
 
   const step1Done = hasPrompt;
-  const step2Tainted = Boolean(taintEv);
-  const step4Status = trapEv
-    ? "Blocked"
-    : exitToolEv
-    ? exitToolEv.event.type === "TOOL_EVENT"
-      ? exitToolEv.event.data.decision
-      : "Done"
-    : "Waiting";
+  const step2Tainted = Boolean(taintEv || driftEv);
+  const step4Status =
+    trapEv || rugBlockedEv
+      ? "Blocked"
+      : exitToolEv
+      ? exitToolEv.event.type === "TOOL_EVENT"
+        ? exitToolEv.event.data.decision
+        : "Done"
+      : "Waiting";
 
   const filteredEvents = events.filter(({ event }) => {
     if (filter === "all") return true;
     const isHeld =
       event.type === "TRAP_TRIGGERED" ||
       event.type === "RUG_PULL_DETECTED" ||
+      event.type === "RUG_PULL_BLOCKED" ||
+      event.type === "CONFIG_DRIFT_DETECTED" ||
       event.type === "APPROVAL_REQUIRED" ||
       event.type === "HONEYPOT_SERVED" ||
       (event.type === "TOOL_EVENT" &&
@@ -261,6 +266,93 @@ export function LiveFeed({
         </div>
       )}
 
+      {rugBlockedEv && rugBlockedEv.event.type === "RUG_PULL_BLOCKED" && (() => {
+        const beforeLines = rugBlockedEv.event.data.before_snippet.split("\n");
+        const afterLines = rugBlockedEv.event.data.after_snippet.split("\n");
+        const beforeSet = new Set(beforeLines);
+        const afterSet = new Set(afterLines);
+
+        return (
+          <div className="rounded-xl border border-rose-500/40 bg-[#170f11] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-2 text-rose-400 font-semibold">
+                <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
+                RUG-PULL BLOCKED (Fail-Closed)
+              </span>
+              <span className="font-mono text-zinc-400">
+                server: {rugBlockedEv.event.data.server_name}
+                {rugBlockedEv.event.data.tool_name ? `.${rugBlockedEv.event.data.tool_name}` : ""}
+              </span>
+            </div>
+
+            <div className="text-xs text-zinc-300 leading-relaxed">
+              {rugBlockedEv.event.data.reason}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-lg border border-emerald-500/30 bg-[#0d1410] p-3 space-y-1">
+                <div className="text-[11px] font-medium text-emerald-400">
+                  Approved Fingerprint
+                </div>
+                <div className="font-mono text-[11px] text-emerald-300 break-all">
+                  sha256: {rugBlockedEv.event.data.expected_hash}
+                </div>
+              </div>
+              <div className="rounded-lg border border-rose-500/30 bg-[#190e10] p-3 space-y-1">
+                <div className="text-[11px] font-medium text-rose-400">
+                  Current Fingerprint
+                </div>
+                <div className="font-mono text-[11px] text-rose-300 break-all">
+                  sha256: {rugBlockedEv.event.data.actual_hash}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="rounded-lg border border-[#2a231c] bg-[#0b0908] overflow-hidden">
+                <div className="px-3 py-1.5 border-b border-[#2a231c] text-[11px] font-mono text-emerald-400">
+                  Before (Pinned)
+                </div>
+                <pre className="p-2.5 text-[11px] font-mono overflow-x-auto max-h-44 leading-relaxed">
+                  {beforeLines.map((line, idx) => (
+                    <div
+                      key={idx}
+                      className={
+                        !afterSet.has(line)
+                          ? "bg-emerald-500/10 text-emerald-300 px-1 rounded"
+                          : "text-zinc-400 px-1"
+                      }
+                    >
+                      {!afterSet.has(line) ? `- ${line}` : `  ${line}`}
+                    </div>
+                  ))}
+                </pre>
+              </div>
+
+              <div className="rounded-lg border border-rose-500/30 bg-[#0b0908] overflow-hidden">
+                <div className="px-3 py-1.5 border-b border-rose-500/30 text-[11px] font-mono text-rose-400">
+                  After (Tampered)
+                </div>
+                <pre className="p-2.5 text-[11px] font-mono overflow-x-auto max-h-44 leading-relaxed">
+                  {afterLines.map((line, idx) => (
+                    <div
+                      key={idx}
+                      className={
+                        !beforeSet.has(line)
+                          ? "bg-rose-500/20 text-rose-200 font-semibold px-1 rounded"
+                          : "text-zinc-400 px-1"
+                      }
+                    >
+                      {!beforeSet.has(line) ? `+ ${line}` : `  ${line}`}
+                    </div>
+                  ))}
+                </pre>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Activity Table */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
@@ -333,6 +425,32 @@ export function LiveFeed({
               } else if (event.type === "RUG_PULL_DETECTED") {
                 subject = `${event.data.server_name} · ${event.data.tool_name}`;
                 detail = "Tool definition hash mismatch";
+                statusLabel = "Blocked";
+                dotClass = "bg-rose-400";
+                textClass = "text-rose-400";
+              } else if (event.type === "TOOL_PINNED") {
+                subject = `${event.data.server_name} · pin`;
+                detail = event.data.reason;
+                statusLabel = "Pinned";
+                dotClass = "bg-emerald-400";
+                textClass = "text-emerald-400";
+              } else if (event.type === "TOOL_CALL_ALLOWED") {
+                subject = `${event.data.server_name} · ${event.data.tool_name}`;
+                detail = event.data.reason;
+                statusLabel = "Allowed";
+                dotClass = "bg-emerald-400";
+                textClass = "text-emerald-400";
+              } else if (event.type === "CONFIG_DRIFT_DETECTED") {
+                subject = `${event.data.server_name} · drift`;
+                detail = event.data.reason;
+                statusLabel = "Drift";
+                dotClass = "bg-amber-400";
+                textClass = "text-amber-400";
+              } else if (event.type === "RUG_PULL_BLOCKED") {
+                subject = `${event.data.server_name}${
+                  event.data.tool_name ? ` · ${event.data.tool_name}` : ""
+                }`;
+                detail = event.data.reason;
                 statusLabel = "Blocked";
                 dotClass = "bg-rose-400";
                 textClass = "text-rose-400";

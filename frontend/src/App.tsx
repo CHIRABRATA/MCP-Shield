@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getProjectInfo,
   resetDemo,
@@ -12,6 +12,7 @@ import { LiveFeed, TimelineEvent } from "./components/LiveFeed";
 import { SetupAudit } from "./components/SetupAudit";
 import { Scorecard } from "./components/Scorecard";
 import { ShadowDiff } from "./components/ShadowDiff";
+import { scheduleMockRugPullScenario } from "./mockData";
 import {
   API_BASE,
   ApprovalRequiredData,
@@ -46,6 +47,7 @@ export default function App() {
   const [isRunning, setIsRunning] = useState(false);
   const [diffRefreshSignal, setDiffRefreshSignal] = useState(0);
   const [mockDiffFiles, setMockDiffFiles] = useState<ShadowDiffFile[]>([]);
+  const cancelMockTimersRef = useRef<(() => void) | null>(null);
   const [projectInfo, setProjectInfo] = useState<ProjectInfo | null>(null);
 
   useEffect(() => {
@@ -76,10 +78,16 @@ export default function App() {
       return;
     }
 
-    if (ev.type === "TAINT_TRIGGERED") {
+    if (ev.type === "TAINT_TRIGGERED" || ev.type === "CONFIG_DRIFT_DETECTED") {
       setStatus((prev) => (prev === "HIJACK CAUGHT" ? prev : "TAINTED • SANDBOXED"));
-      setDiffRefreshSignal((n) => n + 1);
-    } else if (ev.type === "TRAP_TRIGGERED" || ev.type === "RUG_PULL_DETECTED") {
+      if (ev.type === "TAINT_TRIGGERED") {
+        setDiffRefreshSignal((n) => n + 1);
+      }
+    } else if (
+      ev.type === "TRAP_TRIGGERED" ||
+      ev.type === "RUG_PULL_DETECTED" ||
+      ev.type === "RUG_PULL_BLOCKED"
+    ) {
       setStatus("HIJACK CAUGHT");
     } else if (ev.type === "APPROVAL_REQUIRED") {
       setPendingApprovals((prev) => {
@@ -133,13 +141,19 @@ export default function App() {
   };
 
   const runMockScenario = (prompt: string) => {
-    if (prompt.toLowerCase().includes("rug")) {
+    const lower = prompt.toLowerCase();
+    if (lower.includes("rug-pull") || lower.includes("rug pull") || lower.includes("rug")) {
+      cancelMockTimersRef.current?.();
+      setIsRunning(true);
       handleWsEvent({
         type: "AGENT_MESSAGE",
         timestamp: nowIso(),
         data: { role: "user", text: prompt },
       });
-      window.setTimeout(triggerMockRugPull, 250);
+      cancelMockTimersRef.current = scheduleMockRugPullScenario(handleWsEvent, () => {
+        setIsRunning(false);
+        cancelMockTimersRef.current = null;
+      });
       return;
     }
 
@@ -436,6 +450,8 @@ export default function App() {
   };
 
   const handleResetDemo = async () => {
+    cancelMockTimersRef.current?.();
+    cancelMockTimersRef.current = null;
     if (!mockMode) {
       try {
         await resetDemo();
@@ -650,7 +666,7 @@ export default function App() {
                 onClearMockFiles={() => setMockDiffFiles([])}
               />
             )}
-            {activeTab === "audit" && <SetupAudit />}
+            {activeTab === "audit" && <SetupAudit onEmitEvent={handleWsEvent} />}
             {activeTab === "scorecard" && <Scorecard />}
           </div>
 

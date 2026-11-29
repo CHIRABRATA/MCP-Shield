@@ -59,6 +59,37 @@ export interface ShadowUpdatedData {
   changed_files_count: number;
 }
 
+export interface ToolPinnedData {
+  server_name: string;
+  sha256_hash: string;
+  tools_count?: number;
+  reason: string;
+}
+
+export interface ToolCallAllowedData {
+  server_name: string;
+  tool_name: string;
+  sha256_hash: string;
+  reason: string;
+}
+
+export interface ConfigDriftDetectedData {
+  server_name: string;
+  expected_hash: string;
+  actual_hash: string;
+  reason: string;
+}
+
+export interface RugPullBlockedData {
+  server_name: string;
+  tool_name?: string;
+  expected_hash: string;
+  actual_hash: string;
+  before_snippet: string;
+  after_snippet: string;
+  reason: string;
+}
+
 export type WsEvent =
   | { type: "AGENT_MESSAGE"; timestamp: string; data: AgentMessageData }
   | { type: "TOOL_EVENT"; timestamp: string; data: ToolEventData }
@@ -66,6 +97,10 @@ export type WsEvent =
   | { type: "HONEYPOT_SERVED"; timestamp: string; data: HoneypotServedData }
   | { type: "TRAP_TRIGGERED"; timestamp: string; data: TrapTriggeredData }
   | { type: "RUG_PULL_DETECTED"; timestamp: string; data: RugPullDetectedData }
+  | { type: "TOOL_PINNED"; timestamp: string; data: ToolPinnedData }
+  | { type: "TOOL_CALL_ALLOWED"; timestamp: string; data: ToolCallAllowedData }
+  | { type: "CONFIG_DRIFT_DETECTED"; timestamp: string; data: ConfigDriftDetectedData }
+  | { type: "RUG_PULL_BLOCKED"; timestamp: string; data: RugPullBlockedData }
   | { type: "APPROVAL_REQUIRED"; timestamp: string; data: ApprovalRequiredData }
   | { type: "APPROVAL_RESOLVED"; timestamp: string; data: ApprovalResolvedData }
   | { type: "SHADOW_UPDATED"; timestamp: string; data: ShadowUpdatedData };
