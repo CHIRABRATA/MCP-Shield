@@ -393,17 +393,28 @@ async def demo_reset():
 async def start_agent_run(payload: AgentRunRequest):
     create_session(payload.session_id, mode=payload.mode)
 
-    try:
-        from agent import agent_runner
-    except ImportError as exc:
-        raise HTTPException(
-            status_code=501,
-            detail="Standalone agent runner is not available in this environment.",
-        ) from exc
-
     async def _broadcast_ws(event_type: str, data: dict[str, Any]) -> None:
         ev_type, ev_data = format_engine_event({"type": event_type, **data})
         await manager.broadcast_envelope(payload.session_id, ev_type, ev_data)
+
+    try:
+        from agent import agent_runner
+    except ImportError:
+        await _broadcast_ws("AGENT_MESSAGE", {"role": "user", "text": payload.prompt})
+        await _broadcast_ws(
+            "AGENT_MESSAGE",
+            {
+                "role": "assistant",
+                "text": (
+                    "Standalone PyPI proxy mode is active: MCP-Shield is protecting "
+                    "tool calls from your connected IDE/CLI MCP clients (use "
+                    "`mcp-shield init` to wrap Antigravity, VS Code, or Cursor). "
+                    "To preview the built-in attack scenarios without the repo "
+                    "demo servers, toggle Mock in the top bar."
+                ),
+            },
+        )
+        return {"started": True, "session_id": payload.session_id, "standalone": True}
 
     task = asyncio.create_task(
         agent_runner.run_agent(

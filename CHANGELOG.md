@@ -2,6 +2,13 @@
 
 All notable changes to **MCP-Shield** are documented in this file.
 
+## [0.2.1] - 2026-11-29
+
+### Fixed & Synced
+- **Latest Dashboard Assets**: Bundled commit `766f5e1` (`LandingPage`, `PlexusBackground`, `LiveFeed`, and `App.tsx` updates) into `src/mcp_shield/static/`.
+- **Live GitHub Issues Endpoint**: Synced `GET /api/issues` in `mcp_shield.routes_b` with `GITHUB_REPO` / `GITHUB_TOKEN` live issue support and `target_dir` metadata.
+- **Standalone Agent ChatUX**: Replaced `HTTP 501` in `POST /api/agent/run` with a clean WebSocket status message guiding users to `mcp-shield init` or Mock mode when running standalone outside the repo.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added
