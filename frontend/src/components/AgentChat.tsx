@@ -151,8 +151,8 @@ export function AgentChat({
                 }}
                 className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition-colors disabled:opacity-50 ${
                   active
-                    ? "bg-[#221d17] border-[#4b3f32]"
-                    : "bg-[#191512]/90 border-[#2c251d] hover:bg-[#201b16] hover:border-[#3c3328]"
+                    ? "bg-[#221d17] border-[#f59e0b]/55"
+                    : "bg-[#191512]/90 border-[#2c251d] hover:bg-[#201b16] hover:border-[#f59e0b]/30"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

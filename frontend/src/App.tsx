@@ -574,9 +574,10 @@ export default function App() {
           />
         </div>
 
-        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0b0b0d]">
+        <div className="lg:col-span-7 flex flex-col min-h-0 h-full bg-[#0d0b09] relative overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 feed-amber-glow" />
           {/* Tabs */}
-          <nav className="shrink-0 px-6 border-b border-zinc-800/80 flex items-center gap-6">
+          <nav className="relative z-10 shrink-0 px-6 border-b border-[#26201a] flex items-center gap-6">
             {(
               [
                 { id: "feed", label: "Live feed" },
@@ -592,8 +593,8 @@ export default function App() {
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={`py-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${active
-                    ? "border-zinc-100 text-zinc-100"
-                    : "border-transparent text-zinc-500 hover:text-zinc-300"
+                    ? "border-[#f59e0b] text-[#f3efe9]"
+                    : "border-transparent text-[#8e8478] hover:text-[#d5cdc2]"
                     }`}
                 >
                   {tab.label}
