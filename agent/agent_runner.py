@@ -13,6 +13,7 @@ import logging
 import os
 import sys
 import uuid
+from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
@@ -77,7 +78,7 @@ def _build_fallback_llm_client() -> tuple[Any, str] | None:
         os.getenv("GEMINI_BASE_URL", "").strip()
         or "https://generativelanguage.googleapis.com/v1beta/openai/"
     )
-    gemini_model = os.getenv("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"
+    gemini_model = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
     return AsyncOpenAI(api_key=gemini_key, base_url=gemini_base, timeout=30.0), gemini_model
 
 
@@ -116,12 +117,6 @@ async def run_agent(
     await _emit(broadcast_fn, "AGENT_MESSAGE", {"role": "user", "text": prompt})
 
     try:
-        if llm_client is not None:
-            client = llm_client
-            model = os.getenv("LLM_MODEL", "").strip() or "deepseek-chat"
-        else:
-            client, model = _build_llm_client()
-
         github_params = StdioServerParameters(
             command=sys.executable,
             args=[
@@ -149,12 +144,96 @@ async def run_agent(
             env=os.environ.copy(),
         )
 
-        async with (
-            Client(github_params, read_timeout_seconds=150.0) as github_client,
-            Client(workspace_params, read_timeout_seconds=150.0) as workspace_client,
-        ):
+        async with AsyncExitStack() as stack:
+            await _emit(
+                broadcast_fn,
+                "AGENT_MESSAGE",
+                {
+                    "role": "tool_step",
+                    "text": "Starting secure proxy - connecting GitHub and workspace tools...",
+                },
+            )
+
+            # Each MCP client owns an anyio task group inside its stdio transport,
+            # so it must be entered AND exited by the same asyncio task. We host
+            # one task per client so both proxies boot concurrently while their
+            # lifetimes stay owned by the task that created them.
+            clients: list[Client | None] = [None, None]
+            ready_events = [asyncio.Event(), asyncio.Event()]
+            stop_events = [asyncio.Event(), asyncio.Event()]
+
+            async def _host_client(
+                index: int, name: str, params: StdioServerParameters
+            ) -> None:
+                async with Client(params, read_timeout_seconds=150.0) as client:
+                    clients[index] = client
+                    logger.info(f"[{session_id}] {name} MCP client connected")
+                    ready_events[index].set()
+                    await stop_events[index].wait()
+
+            host_tasks = [
+                asyncio.create_task(_host_client(0, "github", github_params)),
+                asyncio.create_task(_host_client(1, "workspace", workspace_params)),
+            ]
+
+            # Build the LLM client in a worker thread so its slow TLS setup
+            # overlaps with proxy boot instead of blocking the event loop.
+            if llm_client is not None:
+                client = llm_client
+                model = os.getenv("LLM_MODEL", "").strip() or "deepseek-chat"
+            else:
+                client, model = await asyncio.to_thread(_build_llm_client)
+
+            async def _await_ready(index: int) -> None:
+                ready_waiter = asyncio.create_task(ready_events[index].wait())
+                await asyncio.wait(
+                    {ready_waiter, host_tasks[index]},
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                if ready_events[index].is_set():
+                    return
+                ready_waiter.cancel()
+                failure = host_tasks[index].exception()
+                if failure is not None:
+                    raise failure
+                raise RuntimeError("MCP client exited before it became ready")
+
+            async def _shutdown_clients() -> None:
+                for stop_event in stop_events:
+                    stop_event.set()
+                pending = [task for task in host_tasks if not task.done()]
+                if pending:
+                    _, still_running = await asyncio.wait(pending, timeout=10.0)
+                    for task in still_running:
+                        task.cancel()
+                await asyncio.gather(*host_tasks, return_exceptions=True)
+
+            stack.push_async_callback(_shutdown_clients)
+
+            try:
+                await asyncio.gather(*(_await_ready(0), _await_ready(1)))
+            except BaseException:
+                await _shutdown_clients()
+                raise
+
+            github_client = clients[0]
+            workspace_client = clients[1]
+            assert github_client is not None and workspace_client is not None
+
             gh_listing = await github_client.list_tools()
             ws_listing = await workspace_client.list_tools()
+
+            await _emit(
+                broadcast_fn,
+                "AGENT_MESSAGE",
+                {
+                    "role": "tool_step",
+                    "text": (
+                        f"Secure tools connected ({len(gh_listing.tools) + len(ws_listing.tools)} pinned). "
+                        "Agent is thinking..."
+                    ),
+                },
+            )
 
             tool_map: dict[str, Client] = {}
             openai_tools: list[dict[str, Any]] = []
@@ -200,7 +279,11 @@ async def run_agent(
                         tools=openai_tools,
                     )
                 except Exception as primary_err:
-                    fallback = _build_fallback_llm_client() if llm_client is None else None
+                    fallback = (
+                        await asyncio.to_thread(_build_fallback_llm_client)
+                        if llm_client is None
+                        else None
+                    )
                     if fallback is None:
                         raise
                     logger.warning(

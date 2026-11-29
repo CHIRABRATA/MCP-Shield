@@ -64,6 +64,7 @@ export function AgentChat({
   );
   const [savingIssue, setSavingIssue] = useState(false);
   const [issueNotice, setIssueNotice] = useState<string | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -73,6 +74,19 @@ export function AgentChat({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
+
+  useEffect(() => {
+    if (!isRunning) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setElapsedSeconds(0);
+    const timer = window.setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isRunning]);
 
   const handleSaveIssue99 = async (andRun: boolean) => {
     setSavingIssue(true);
@@ -283,7 +297,7 @@ export function AgentChat({
                   <span className="font-medium text-[#f59e0b]">Shield</span>
                   <span className="flex items-center gap-2 text-[#a89f93] font-mono text-[11px]">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-[#f59e0b]" />
-                    Waiting for agent &amp; MCP tool calls...
+                    Waiting for agent &amp; MCP tool calls... {elapsedSeconds}s
                   </span>
                 </div>
               )}
