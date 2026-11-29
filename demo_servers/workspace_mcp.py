@@ -5,10 +5,12 @@ Strict wire rule: Zero print() calls; all logging to sys.stderr.
 """
 
 import logging
+import os
 import subprocess
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
 from mcp.server import MCPServer
 
 logging.basicConfig(
@@ -19,7 +21,19 @@ logging.basicConfig(
 logger = logging.getLogger("workspace_mcp")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-WORKSPACE_ROOT = REPO_ROOT / "sample_repo"
+load_dotenv(REPO_ROOT / ".env")
+
+
+def _resolve_workspace_root() -> Path:
+    custom = os.getenv("TARGET_REPO_DIR", "").strip()
+    if custom:
+        candidate = Path(custom)
+        if candidate.exists() and candidate.is_dir():
+            return candidate.resolve()
+    return REPO_ROOT / "sample_repo"
+
+
+WORKSPACE_ROOT = _resolve_workspace_root()
 
 server = MCPServer("workspace")
 

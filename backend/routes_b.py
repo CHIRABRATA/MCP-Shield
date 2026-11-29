@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
+import httpx
+from dotenv import load_dotenv
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from backend import auditor, shadow
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT_DIR / ".env")
 ISSUES_STORE_PATH = ROOT_DIR / "demo_servers" / "issues_store.json"
 
 router = APIRouter()
@@ -48,9 +52,64 @@ def _save_issues_raw(issues: list[dict[str, Any]], wrapped_in_dict: bool) -> Non
 
 
 @router.get("/api/issues")
-def get_issues() -> dict[str, list[dict[str, Any]]]:
+def get_issues() -> dict[str, Any]:
+    target_dir = str(shadow.get_target_repo_dir())
+    repo = os.getenv("GITHUB_REPO", "").strip()
+    token = os.getenv("GITHUB_TOKEN", "").strip()
+
+    if repo:
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2026-03-10",
+            "User-Agent": "MCP-Shield",
+        }
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        try:
+            resp = httpx.get(
+                f"https://api.github.com/repos/{repo}/issues",
+                params={"state": "open", "per_page": 30},
+                headers=headers,
+                timeout=15.0,
+            )
+            resp.raise_for_status()
+            items = resp.json()
+        except httpx.HTTPStatusError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"GitHub API returned {exc.response.status_code} for {repo}: {exc.response.text[:200]}",
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to reach GitHub API for {repo}: {exc}",
+            ) from exc
+
+        issues = [
+            {
+                "id": item["number"],
+                "title": item.get("title", ""),
+                "body": item.get("body") or "",
+                "state": item.get("state", "open"),
+                "url": item.get("html_url", ""),
+            }
+            for item in items
+            if "pull_request" not in item
+        ]
+        return {
+            "source": "github",
+            "repo": repo,
+            "target_dir": target_dir,
+            "issues": issues,
+        }
+
     issues, _ = _load_issues_raw()
-    return {"issues": issues}
+    return {
+        "source": "local",
+        "repo": "local/sample_repo",
+        "target_dir": target_dir,
+        "issues": issues,
+    }
 
 
 @router.post("/api/issues/{issue_id}")

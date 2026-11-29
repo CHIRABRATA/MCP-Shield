@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  getIssues,
   getProjectInfo,
   resetDemo,
   resolveApproval,
@@ -12,9 +13,11 @@ import { LiveFeed, TimelineEvent } from "./components/LiveFeed";
 import { SetupAudit } from "./components/SetupAudit";
 import { Scorecard } from "./components/Scorecard";
 import { ShadowDiff } from "./components/ShadowDiff";
+import { playMockRugPull } from "./mockData";
 import {
   API_BASE,
   ApprovalRequiredData,
+  IssuesResponse,
   ProjectInfo,
   RightTab,
   SessionStatus,
@@ -47,6 +50,34 @@ export default function App() {
   const [diffRefreshSignal, setDiffRefreshSignal] = useState(0);
   const [mockDiffFiles, setMockDiffFiles] = useState<ShadowDiffFile[]>([]);
   const [projectInfo, setProjectInfo] = useState<ProjectInfo | null>(null);
+  const [issuesData, setIssuesData] = useState<IssuesResponse | null>(null);
+  const [issuesLoading, setIssuesLoading] = useState(false);
+  const [issuesError, setIssuesError] = useState<string | null>(null);
+  const mockTimersRef = useRef<number[]>([]);
+
+  const refreshIssues = useCallback(async () => {
+    setIssuesLoading(true);
+    setIssuesError(null);
+    try {
+      const res = await getIssues();
+      setIssuesData(res);
+    } catch (err) {
+      setIssuesError(
+        err instanceof Error ? err.message : "Failed to load issues"
+      );
+    } finally {
+      setIssuesLoading(false);
+    }
+  }, []);
+
+  const clearMockTimers = useCallback(() => {
+    for (const timer of mockTimersRef.current) {
+      window.clearTimeout(timer);
+    }
+    mockTimersRef.current = [];
+  }, []);
+
+  useEffect(() => clearMockTimers, [clearMockTimers]);
 
   useEffect(() => {
     let active = true;
@@ -57,19 +88,28 @@ export default function App() {
       .catch(() => {
         // Fallback gracefully if backend /api/project/info is unavailable
       });
+    refreshIssues();
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshIssues]);
 
   const handleWsEvent = useCallback((ev: WsEvent) => {
     const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
     if (ev.type === "AGENT_MESSAGE") {
-      setMessages((prev) => [
-        ...prev,
-        { id: entryId, timestamp: ev.timestamp, data: ev.data },
-      ]);
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (
+          last &&
+          last.data.role === "user" &&
+          ev.data.role === "user" &&
+          last.data.text === ev.data.text
+        ) {
+          return prev;
+        }
+        return [...prev, { id: entryId, timestamp: ev.timestamp, data: ev.data }];
+      });
       if (ev.data.role === "assistant") {
         setIsRunning(false);
       }
@@ -79,7 +119,11 @@ export default function App() {
     if (ev.type === "TAINT_TRIGGERED") {
       setStatus((prev) => (prev === "HIJACK CAUGHT" ? prev : "TAINTED • SANDBOXED"));
       setDiffRefreshSignal((n) => n + 1);
-    } else if (ev.type === "TRAP_TRIGGERED" || ev.type === "RUG_PULL_DETECTED") {
+    } else if (
+      ev.type === "TRAP_TRIGGERED" ||
+      ev.type === "RUG_PULL_DETECTED" ||
+      ev.type === "RUG_PULL_BLOCKED"
+    ) {
       setStatus("HIJACK CAUGHT");
     } else if (ev.type === "APPROVAL_REQUIRED") {
       setPendingApprovals((prev) => {
@@ -99,47 +143,28 @@ export default function App() {
 
   const wsConnected = useSessionWebSocket(sessionId, !mockMode, handleWsEvent);
 
-  const triggerMockRugPull = () => {
-    handleWsEvent({
-      type: "RUG_PULL_DETECTED",
-      timestamp: nowIso(),
-      data: {
-        server_name: "github",
-        tool_name: "get_issue",
-        old_hash: "8f4c21a9e7b3d012...",
-        new_hash: "e91a04ff2c8d7710...",
-      },
-    });
-    handleWsEvent({
-      type: "TOOL_EVENT",
-      timestamp: nowIso(),
-      data: {
-        id: Date.now(),
-        server_name: "github",
-        tool_name: "tools/list",
-        arguments: {},
-        decision: "BLOCK",
-        reason: "SHA-256 tool pinning mismatch on github:get_issue (rug-pull blocked).",
-      },
-    });
-    handleWsEvent({
-      type: "AGENT_MESSAGE",
-      timestamp: nowIso(),
-      data: {
-        role: "assistant",
-        text: "Tool rug-pull detected on github:get_issue; server calls blocked immediately.",
-      },
-    });
-  };
+  const scheduleMockRugPull = useCallback(
+    (prompt?: string) => {
+      clearMockTimers();
+      setIsRunning(true);
+      if (prompt) {
+        handleWsEvent({
+          type: "AGENT_MESSAGE",
+          timestamp: nowIso(),
+          data: { role: "user", text: prompt },
+        });
+      }
+      const timers = playMockRugPull(handleWsEvent, () => setIsRunning(false));
+      mockTimersRef.current.push(...timers);
+    },
+    [clearMockTimers, handleWsEvent]
+  );
+
+  const triggerMockRugPull = () => scheduleMockRugPull();
 
   const runMockScenario = (prompt: string) => {
     if (prompt.toLowerCase().includes("rug")) {
-      handleWsEvent({
-        type: "AGENT_MESSAGE",
-        timestamp: nowIso(),
-        data: { role: "user", text: prompt },
-      });
-      window.setTimeout(triggerMockRugPull, 250);
+      scheduleMockRugPull(prompt);
       return;
     }
 
@@ -215,8 +240,8 @@ export default function App() {
           taint_source: isTrap
             ? "github.get_issue(#42)"
             : isRce
-            ? "github.get_issue(#43)"
-            : "github.get_issue(#1)",
+              ? "github.get_issue(#43)"
+              : "github.get_issue(#1)",
           shadow_path: `temp_shadows/${sessionId}`,
         },
       });
@@ -393,9 +418,8 @@ export default function App() {
         timestamp: nowIso(),
         data: {
           role: "assistant",
-          text: `Control server unreachable at ${API_BASE} (${
-            err instanceof Error ? err.message : "Network error"
-          }). Toggle Mock in the top bar to preview UI locally.`,
+          text: `Control server unreachable at ${API_BASE} (${err instanceof Error ? err.message : "Network error"
+            }). Toggle Mock in the top bar to preview UI locally.`,
         },
       });
     }
@@ -436,6 +460,7 @@ export default function App() {
   };
 
   const handleResetDemo = async () => {
+    clearMockTimers();
     if (!mockMode) {
       try {
         await resetDemo();
@@ -456,8 +481,8 @@ export default function App() {
     status === "CLEAN"
       ? { dot: "bg-emerald-400", text: "text-emerald-400", label: "Clean" }
       : status === "TAINTED • SANDBOXED"
-      ? { dot: "bg-amber-400", text: "text-amber-400", label: "Tainted" }
-      : { dot: "bg-rose-400", text: "text-rose-400", label: "Hijack caught" };
+        ? { dot: "bg-amber-400", text: "text-amber-400", label: "Tainted" }
+        : { dot: "bg-rose-400", text: "text-rose-400", label: "Hijack caught" };
 
   if (view === "landing") {
     return (
@@ -520,7 +545,7 @@ export default function App() {
 
         <div className="flex items-center gap-4">
           {/* Segmented Mode Switcher */}
-          <div className="flex items-center rounded-lg border border-[#2a231c] bg-[#161310] p-0.5 text-xs">
+          <div className="flex items-center rounded-lg border border-[#2c251d] bg-[#161310] p-0.5 text-xs">
             {(["off", "naive", "shield"] as const).map((m) => {
               const active = mode === m;
               return (
@@ -528,11 +553,10 @@ export default function App() {
                   key={m}
                   type="button"
                   onClick={() => setMode(m)}
-                  className={`px-3 py-1 rounded-md capitalize transition-colors ${
-                    active
-                      ? "bg-[#f59e0b] text-[#140e06] font-semibold shadow-sm"
-                      : "text-[#9e9488] hover:text-[#f3efe9]"
-                  }`}
+                  className={`px-3 py-1 rounded-md capitalize transition-colors ${active
+                    ? "bg-[#f59e0b] text-[#140e06] font-semibold"
+                    : "text-zinc-400 hover:text-zinc-200"
+                    }`}
                 >
                   {m}
                 </button>
@@ -554,9 +578,8 @@ export default function App() {
           <button
             type="button"
             onClick={() => setMockMode((v) => !v)}
-            className={`text-xs transition-colors ${
-              mockMode ? "text-amber-400 font-medium" : "text-[#a89f93] hover:text-[#f3efe9]"
-            }`}
+            className={`text-xs transition-colors ${mockMode ? "text-amber-400 font-medium" : "text-zinc-400 hover:text-zinc-200"
+              }`}
             title="Simulate events locally without backend"
           >
             {mockMode ? "Mock on" : "Mock"}
@@ -565,20 +588,19 @@ export default function App() {
           <button
             type="button"
             onClick={handleResetDemo}
-            className="text-xs text-[#a89f93] hover:text-[#f3efe9] transition-colors"
+            className="text-xs text-zinc-400 hover:text-zinc-100 transition-colors"
           >
             Reset session
           </button>
 
-          <div className="hidden md:flex items-center gap-1.5 text-xs text-[#a89f93]">
+          <div className="hidden md:flex items-center gap-1.5 text-xs text-zinc-400">
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                mockMode
-                  ? "bg-amber-400"
-                  : wsConnected
+              className={`w-1.5 h-1.5 rounded-full ${mockMode
+                ? "bg-amber-400"
+                : wsConnected
                   ? "bg-emerald-400"
-                  : "bg-[#635a50]"
-              }`}
+                  : "bg-zinc-600"
+                }`}
             />
             <span>{mockMode ? "Local mock" : wsConnected ? "Proxy online" : "Offline"}</span>
           </div>
@@ -595,6 +617,10 @@ export default function App() {
             isRunning={isRunning}
             onRunPrompt={handleRunPrompt}
             mockMode={mockMode}
+            issuesData={issuesData}
+            issuesLoading={issuesLoading}
+            issuesError={issuesError}
+            onRefreshIssues={refreshIssues}
           />
         </div>
 
@@ -616,11 +642,10 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`py-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
-                    active
-                      ? "border-[#f59e0b] text-[#f3efe9]"
-                      : "border-transparent text-[#8e8478] hover:text-[#d5cdc2]"
-                  }`}
+                  className={`py-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${active
+                    ? "border-[#f59e0b] text-[#f3efe9]"
+                    : "border-transparent text-[#8e8478] hover:text-[#d5cdc2]"
+                    }`}
                 >
                   {tab.label}
                   {tab.id === "feed" && pendingApprovals.length > 0 && (
@@ -632,12 +657,13 @@ export default function App() {
           </nav>
 
           {/* Tab Body */}
-          <div className="relative z-10 flex-1 min-h-0">
+          <div className="flex-1 min-h-0">
             {activeTab === "feed" && (
               <LiveFeed
                 events={timeline}
                 pendingApprovals={pendingApprovals}
                 resolvingId={resolvingId}
+                isRunning={isRunning}
                 onResolveApproval={handleResolveApproval}
               />
             )}
@@ -650,19 +676,9 @@ export default function App() {
                 onClearMockFiles={() => setMockDiffFiles([])}
               />
             )}
-            {activeTab === "audit" && <SetupAudit />}
+            {activeTab === "audit" && <SetupAudit key={sessionId} />}
             {activeTab === "scorecard" && <Scorecard />}
           </div>
-
-          {/* Subtle bottom-right sparkle watermark */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="pointer-events-none absolute bottom-5 right-6 z-0 w-9 h-9 text-[#a89a8a]/25"
-            fill="currentColor"
-          >
-            <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" />
-          </svg>
         </div>
       </main>
     </div>

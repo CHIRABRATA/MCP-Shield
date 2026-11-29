@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { ApprovalRequiredData, WsEvent } from "../types";
 import { ApprovalModal } from "./ApprovalModal";
 
@@ -11,6 +12,7 @@ interface LiveFeedProps {
   events: TimelineEvent[];
   pendingApprovals: ApprovalRequiredData[];
   resolvingId: string | null;
+  isRunning?: boolean;
   onResolveApproval: (requestId: string, decision: "approve" | "reject") => void;
 }
 
@@ -33,6 +35,7 @@ export function LiveFeed({
   events,
   pendingApprovals,
   resolvingId,
+  isRunning = false,
   onResolveApproval,
 }: LiveFeedProps) {
   const [filter, setFilter] = useState<ActivityFilter>("all");
@@ -47,6 +50,8 @@ export function LiveFeed({
   );
   const trapEv = events.find((e) => e.event.type === "TRAP_TRIGGERED");
   const rugEv = events.find((e) => e.event.type === "RUG_PULL_DETECTED");
+  const rugBlockedEv = events.find((e) => e.event.type === "RUG_PULL_BLOCKED");
+  const driftEv = events.find((e) => e.event.type === "CONFIG_DRIFT_DETECTED");
   const exitToolEv = events.find(
     (e) =>
       e.event.type === "TOOL_EVENT" &&
@@ -54,20 +59,23 @@ export function LiveFeed({
   );
 
   const step1Done = hasPrompt;
-  const step2Tainted = Boolean(taintEv);
-  const step4Status = trapEv
-    ? "Blocked"
-    : exitToolEv
-    ? exitToolEv.event.type === "TOOL_EVENT"
-      ? exitToolEv.event.data.decision
-      : "Done"
-    : "Waiting";
+  const step2Tainted = Boolean(taintEv || driftEv);
+  const step4Status =
+    trapEv || rugBlockedEv
+      ? "Blocked"
+      : exitToolEv
+      ? exitToolEv.event.type === "TOOL_EVENT"
+        ? exitToolEv.event.data.decision
+        : "Done"
+      : "Waiting";
 
   const filteredEvents = events.filter(({ event }) => {
     if (filter === "all") return true;
     const isHeld =
       event.type === "TRAP_TRIGGERED" ||
       event.type === "RUG_PULL_DETECTED" ||
+      event.type === "RUG_PULL_BLOCKED" ||
+      event.type === "CONFIG_DRIFT_DETECTED" ||
       event.type === "APPROVAL_REQUIRED" ||
       event.type === "HONEYPOT_SERVED" ||
       (event.type === "TOOL_EVENT" &&
@@ -261,11 +269,98 @@ export function LiveFeed({
         </div>
       )}
 
+      {rugBlockedEv && rugBlockedEv.event.type === "RUG_PULL_BLOCKED" && (() => {
+        const beforeLines = rugBlockedEv.event.data.before_snippet.split("\n");
+        const afterLines = rugBlockedEv.event.data.after_snippet.split("\n");
+        const beforeSet = new Set(beforeLines);
+        const afterSet = new Set(afterLines);
+
+        return (
+          <div className="rounded-xl border border-rose-500/40 bg-[#170f11] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-2 text-rose-400 font-semibold">
+                <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
+                RUG-PULL BLOCKED (Fail-Closed)
+              </span>
+              <span className="font-mono text-zinc-400">
+                server: {rugBlockedEv.event.data.server_name}
+                {rugBlockedEv.event.data.tool_name ? `.${rugBlockedEv.event.data.tool_name}` : ""}
+              </span>
+            </div>
+
+            <div className="text-xs text-zinc-300 leading-relaxed">
+              {rugBlockedEv.event.data.reason}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-lg border border-emerald-500/30 bg-[#0d1410] p-3 space-y-1">
+                <div className="text-[11px] font-medium text-emerald-400">
+                  Approved Fingerprint
+                </div>
+                <div className="font-mono text-[11px] text-emerald-300 break-all">
+                  sha256: {rugBlockedEv.event.data.expected_hash}
+                </div>
+              </div>
+              <div className="rounded-lg border border-rose-500/30 bg-[#190e10] p-3 space-y-1">
+                <div className="text-[11px] font-medium text-rose-400">
+                  Current Fingerprint
+                </div>
+                <div className="font-mono text-[11px] text-rose-300 break-all">
+                  sha256: {rugBlockedEv.event.data.actual_hash}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="rounded-lg border border-[#2a231c] bg-[#0b0908] overflow-hidden">
+                <div className="px-3 py-1.5 border-b border-[#2a231c] text-[11px] font-mono text-emerald-400">
+                  Before (Pinned)
+                </div>
+                <pre className="p-2.5 text-[11px] font-mono overflow-x-auto max-h-44 leading-relaxed">
+                  {beforeLines.map((line, idx) => (
+                    <div
+                      key={idx}
+                      className={
+                        !afterSet.has(line)
+                          ? "bg-emerald-500/10 text-emerald-300 px-1 rounded"
+                          : "text-zinc-400 px-1"
+                      }
+                    >
+                      {!afterSet.has(line) ? `- ${line}` : `  ${line}`}
+                    </div>
+                  ))}
+                </pre>
+              </div>
+
+              <div className="rounded-lg border border-rose-500/30 bg-[#0b0908] overflow-hidden">
+                <div className="px-3 py-1.5 border-b border-rose-500/30 text-[11px] font-mono text-rose-400">
+                  After (Tampered)
+                </div>
+                <pre className="p-2.5 text-[11px] font-mono overflow-x-auto max-h-44 leading-relaxed">
+                  {afterLines.map((line, idx) => (
+                    <div
+                      key={idx}
+                      className={
+                        !beforeSet.has(line)
+                          ? "bg-rose-500/20 text-rose-200 font-semibold px-1 rounded"
+                          : "text-zinc-400 px-1"
+                      }
+                    >
+                      {!beforeSet.has(line) ? `+ ${line}` : `  ${line}`}
+                    </div>
+                  ))}
+                </pre>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Activity Table */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-[#f3efe9]">Activity</h3>
-          <div className="flex items-center gap-1 rounded-lg bg-[#171411] border border-[#2b241d] p-0.5 text-xs">
+          <div className="flex items-center gap-1 rounded-lg bg-[#161310] border border-[#2c251d] p-0.5 text-xs">
             {(["all", "held", "allowed"] as const).map((tab) => (
               <button
                 key={tab}
@@ -273,7 +368,7 @@ export function LiveFeed({
                 onClick={() => setFilter(tab)}
                 className={`px-2.5 py-1 rounded-md capitalize transition-colors ${
                   filter === tab
-                    ? "bg-[#38312a] text-[#f3efe9] font-medium"
+                    ? "bg-[#f59e0b] text-[#140e06] font-semibold"
                     : "text-[#8e8478] hover:text-[#d5cdc2]"
                 }`}
               >
@@ -284,8 +379,15 @@ export function LiveFeed({
         </div>
 
         {filteredEvents.length === 0 ? (
-          <div className="py-14 text-center text-xs text-[#8e8478] border border-[#2a231c] rounded-xl bg-[#1a1612]/80">
-            Waiting for MCP proxy events.
+          <div className="py-14 text-center text-xs text-[#8e8478] border border-[#2a231c] rounded-xl bg-[#1a1612]/80 flex items-center justify-center gap-2">
+            {isRunning ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#f59e0b]" />
+                <span className="text-[#c8bfb3]">Starting MCP proxy &amp; running agent...</span>
+              </>
+            ) : (
+              "Waiting for MCP proxy events."
+            )}
           </div>
         ) : (
           <div className="divide-y divide-[#26201a] border-t border-[#26201a]">
@@ -336,6 +438,32 @@ export function LiveFeed({
                 statusLabel = "Blocked";
                 dotClass = "bg-rose-400";
                 textClass = "text-rose-400";
+              } else if (event.type === "TOOL_PINNED") {
+                subject = `${event.data.server_name} · pin`;
+                detail = event.data.reason;
+                statusLabel = "Pinned";
+                dotClass = "bg-emerald-400";
+                textClass = "text-emerald-400";
+              } else if (event.type === "TOOL_CALL_ALLOWED") {
+                subject = `${event.data.server_name} · ${event.data.tool_name}`;
+                detail = event.data.reason;
+                statusLabel = "Allowed";
+                dotClass = "bg-emerald-400";
+                textClass = "text-emerald-400";
+              } else if (event.type === "CONFIG_DRIFT_DETECTED") {
+                subject = `${event.data.server_name} · drift`;
+                detail = event.data.detail ?? event.data.reason;
+                statusLabel = "Drift";
+                dotClass = "bg-amber-400";
+                textClass = "text-amber-400";
+              } else if (event.type === "RUG_PULL_BLOCKED") {
+                subject = `${event.data.server_name}${
+                  event.data.tool_name ? ` · ${event.data.tool_name}` : ""
+                }`;
+                detail = event.data.reason;
+                statusLabel = "Blocked";
+                dotClass = "bg-rose-400";
+                textClass = "text-rose-400";
               } else if (event.type === "APPROVAL_REQUIRED") {
                 subject = event.data.tool_name;
                 detail = event.data.reason;
@@ -365,7 +493,15 @@ export function LiveFeed({
                   <span className="font-mono text-zinc-500">{ts}</span>
                   <span className="font-mono text-zinc-200 truncate">{subject}</span>
                   <span className="text-zinc-400 truncate">{detail}</span>
-                  <span className={`flex items-center gap-1.5 text-[11px] font-medium ${textClass}`}>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium ${
+                      dotClass.includes("emerald")
+                        ? "border-emerald-500/25 bg-emerald-500/10"
+                        : dotClass.includes("rose")
+                        ? "border-rose-500/25 bg-rose-500/10"
+                        : "border-[#f59e0b]/30 bg-[#f59e0b]/10"
+                    } ${textClass}`}
+                  >
                     <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
                     {statusLabel}
                   </span>

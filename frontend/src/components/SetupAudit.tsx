@@ -175,24 +175,24 @@ export function SetupAudit() {
                     cx="102"
                     cy="76"
                     r="52"
-                    fill={hasPrivate ? "rgba(255,255,255,0.03)" : "transparent"}
-                    stroke={hasPrivate ? "#52525b" : "#27272a"}
+                    fill={hasPrivate ? "rgba(245,158,11,0.06)" : "transparent"}
+                    stroke={hasPrivate ? "rgba(245,158,11,0.45)" : "#2c251d"}
                     strokeWidth="1.2"
                   />
                   <circle
                     cx="158"
                     cy="76"
                     r="52"
-                    fill={hasUntrusted ? "rgba(255,255,255,0.03)" : "transparent"}
-                    stroke={hasUntrusted ? "#52525b" : "#27272a"}
+                    fill={hasUntrusted ? "rgba(245,158,11,0.06)" : "transparent"}
+                    stroke={hasUntrusted ? "rgba(245,158,11,0.45)" : "#2c251d"}
                     strokeWidth="1.2"
                   />
                   <circle
                     cx="130"
                     cy="126"
                     r="52"
-                    fill={hasEgress ? "rgba(255,255,255,0.03)" : "transparent"}
-                    stroke={hasEgress ? "#52525b" : "#27272a"}
+                    fill={hasEgress ? "rgba(245,158,11,0.06)" : "transparent"}
+                    stroke={hasEgress ? "rgba(245,158,11,0.45)" : "#2c251d"}
                     strokeWidth="1.2"
                   />
                   {isCritical && (
