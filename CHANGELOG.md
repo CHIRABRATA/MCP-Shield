@@ -2,6 +2,12 @@
 
 All notable changes to **MCP-Shield** are documented in this file.
 
+## [0.2.2] - 2026-11-29
+
+### Added & Fixed
+- **Live Feed auto-connect**: `ConnectionManager.broadcast()` now injects `session_id` into every WebSocket envelope and falls back to broadcasting to *all* open dashboard tabs when no tab is subscribed to the proxy's exact `session_id`. The UI badge auto-adopts the real session ID on the first incoming event.
+- **`GET /api/repo/issues`**: New endpoint that auto-detects the project's GitHub remote (`git config remote.origin.url`), falls back to `GITHUB_REPO` env var, fetches real open issues from the GitHub REST API (filtering out pull requests), and returns `{repo, issues, source}`. When `Mock: OFF`, Agent Arena renders live issues from this endpoint; `Mock: ON` shows the built-in demo cards.
+
 ## [0.2.1] - 2026-11-29
 
 ### Fixed & Synced

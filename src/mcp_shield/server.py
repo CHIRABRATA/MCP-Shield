@@ -6,13 +6,17 @@ demo reset, and Person B shadow/auditor/issue routes.
 
 import asyncio
 import logging
+import os
+import re
 import shutil
+import subprocess
 import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -114,7 +118,13 @@ def format_engine_event(
 
 
 class ConnectionManager:
-    """Tracks active WebSockets per session_id and broadcasts locked JSON envelopes."""
+    """Tracks active WebSockets per session_id and broadcasts locked JSON envelopes.
+
+    Fallback: if no tab is subscribed to the proxy's exact session_id (e.g. the
+    dashboard was opened fresh after mcp-start restart), the event is forwarded
+    to *all* currently-open WebSocket connections so the UI can auto-adopt the
+    real session ID shown on the proxy badge.
+    """
 
     def __init__(self) -> None:
         self.active_connections: dict[str, list[WebSocket]] = {}
@@ -133,12 +143,24 @@ class ConnectionManager:
                 del self.active_connections[session_id]
 
     async def broadcast(self, session_id: str, message: dict[str, Any]) -> None:
-        if session_id in self.active_connections:
-            for connection in list(self.active_connections[session_id]):
-                try:
-                    await connection.send_json(message)
-                except Exception:
-                    self.disconnect(session_id, connection)
+        """Broadcast to session-specific subscribers, falling back to all open tabs."""
+        # Always inject session_id so the UI badge can auto-adopt it
+        message = {**message, "session_id": session_id}
+        targets: list[WebSocket] = list(self.active_connections.get(session_id, []))
+        if not targets:
+            # No tab is listening on this exact session — push to every open tab
+            targets = [ws for conns in self.active_connections.values() for ws in conns]
+        for ws in list(targets):
+            try:
+                await ws.send_json(message)
+            except Exception:
+                # Dead socket — clean up quietly
+                for sid, conns in list(self.active_connections.items()):
+                    if ws in conns:
+                        conns.remove(ws)
+                        if not conns:
+                            del self.active_connections[sid]
+                        break
 
     async def broadcast_envelope(
         self, session_id: str, event_type: str, data: dict[str, Any]
@@ -207,6 +229,78 @@ async def project_info():
         "has_env_file": (proj_dir / ".env").exists(),
         "version": mcp_shield.__version__,
     }
+
+
+def _detect_github_repo(cwd: str) -> str | None:
+    """Read `git config remote.origin.url` from *cwd* and extract owner/repo."""
+    try:
+        url = subprocess.check_output(
+            ["git", "config", "--get", "remote.origin.url"],
+            cwd=cwd,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except Exception:
+        return None
+    m = re.search(r"github\.com[:/]([^/]+/[^/.]+?)(?:\.git)?$", url)
+    return m.group(1) if m else None
+
+
+@app.get("/api/repo/issues")
+async def get_repo_issues():
+    """Return real open GitHub issues for the project detected from its git remote.
+
+    Falls back to the GITHUB_REPO env var, then to the project dir's own git remote.
+    Filters out pull requests. Returns {repo, issues, source} JSON.
+    """
+    # Prefer explicit env override, then auto-detect from project dir
+    repo = os.getenv("GITHUB_REPO", "").strip() or _detect_github_repo(
+        str(config.get_project_dir())
+    )
+    if not repo:
+        return {"repo": None, "issues": [], "error": "No GitHub git remote detected"}
+
+    headers: dict[str, str] = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "MCP-Shield",
+    }
+    token = (
+        os.environ.get("GITHUB_TOKEN")
+        or os.environ.get("GITHUB_PERSONAL_ACCESS_TOKEN")
+        or ""
+    ).strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        r = await client.get(
+            f"https://api.github.com/repos/{repo}/issues",
+            params={"state": "open", "per_page": 20},
+            headers=headers,
+        )
+        if r.status_code != 200:
+            return {
+                "repo": repo,
+                "issues": [],
+                "error": f"GitHub API returned {r.status_code}",
+            }
+        raw = r.json()
+
+    issues = [
+        {
+            "number": item["number"],
+            "title": item["title"],
+            "body": item.get("body") or "",
+            "state": item["state"],
+            "author": item["user"]["login"],
+            "url": item["html_url"],
+            "labels": [lbl["name"] for lbl in item.get("labels", [])],
+        }
+        for item in raw
+        if "pull_request" not in item
+    ]
+    return {"repo": repo, "issues": issues, "source": "github"}
 
 
 class ToolsListInspectionRequest(BaseModel):
