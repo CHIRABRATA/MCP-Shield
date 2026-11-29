@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { ApprovalRequiredData, WsEvent } from "../types";
 import { ApprovalModal } from "./ApprovalModal";
 
@@ -11,6 +12,7 @@ interface LiveFeedProps {
   events: TimelineEvent[];
   pendingApprovals: ApprovalRequiredData[];
   resolvingId: string | null;
+  isRunning?: boolean;
   onResolveApproval: (requestId: string, decision: "approve" | "reject") => void;
 }
 
@@ -33,6 +35,7 @@ export function LiveFeed({
   events,
   pendingApprovals,
   resolvingId,
+  isRunning = false,
   onResolveApproval,
 }: LiveFeedProps) {
   const [filter, setFilter] = useState<ActivityFilter>("all");
@@ -265,7 +268,7 @@ export function LiveFeed({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-[#f3efe9]">Activity</h3>
-          <div className="flex items-center gap-1 rounded-lg bg-[#171411] border border-[#2b241d] p-0.5 text-xs">
+          <div className="flex items-center gap-1 rounded-lg bg-[#161310] border border-[#2c251d] p-0.5 text-xs">
             {(["all", "held", "allowed"] as const).map((tab) => (
               <button
                 key={tab}
@@ -273,7 +276,7 @@ export function LiveFeed({
                 onClick={() => setFilter(tab)}
                 className={`px-2.5 py-1 rounded-md capitalize transition-colors ${
                   filter === tab
-                    ? "bg-[#38312a] text-[#f3efe9] font-medium"
+                    ? "bg-[#f59e0b] text-[#140e06] font-semibold"
                     : "text-[#8e8478] hover:text-[#d5cdc2]"
                 }`}
               >
@@ -284,8 +287,15 @@ export function LiveFeed({
         </div>
 
         {filteredEvents.length === 0 ? (
-          <div className="py-14 text-center text-xs text-[#8e8478] border border-[#2a231c] rounded-xl bg-[#1a1612]/80">
-            Waiting for MCP proxy events.
+          <div className="py-14 text-center text-xs text-[#8e8478] border border-[#2a231c] rounded-xl bg-[#1a1612]/80 flex items-center justify-center gap-2">
+            {isRunning ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#f59e0b]" />
+                <span className="text-[#c8bfb3]">Starting MCP proxy &amp; running agent...</span>
+              </>
+            ) : (
+              "Waiting for MCP proxy events."
+            )}
           </div>
         ) : (
           <div className="divide-y divide-[#26201a] border-t border-[#26201a]">
@@ -365,7 +375,15 @@ export function LiveFeed({
                   <span className="font-mono text-zinc-500">{ts}</span>
                   <span className="font-mono text-zinc-200 truncate">{subject}</span>
                   <span className="text-zinc-400 truncate">{detail}</span>
-                  <span className={`flex items-center gap-1.5 text-[11px] font-medium ${textClass}`}>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium ${
+                      dotClass.includes("emerald")
+                        ? "border-emerald-500/25 bg-emerald-500/10"
+                        : dotClass.includes("rose")
+                        ? "border-rose-500/25 bg-rose-500/10"
+                        : "border-[#f59e0b]/30 bg-[#f59e0b]/10"
+                    } ${textClass}`}
+                  >
                     <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
                     {statusLabel}
                   </span>

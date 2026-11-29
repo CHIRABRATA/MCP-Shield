@@ -198,8 +198,8 @@ export function ShadowDiff({
                     onClick={() => setSelectedPath(file.path)}
                     className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors ${
                       active
-                        ? "bg-[#151519] border-zinc-700"
-                        : "bg-[#121215]/60 border-zinc-800/70 hover:border-zinc-700"
+                        ? "bg-[#1f1913] border-[#f59e0b]/50"
+                        : "bg-[#161310] border-[#2c251d] hover:border-[#3d3328]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">

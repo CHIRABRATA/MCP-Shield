@@ -58,7 +58,7 @@ export function ApprovalModal({
             type="button"
             disabled={resolving}
             onClick={() => onResolve(approval.request_id, "reject")}
-            className="w-full py-2.5 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold disabled:opacity-50 transition-colors"
+            className="w-full py-2.5 px-4 rounded-lg bg-[#f59e0b] hover:bg-[#fbbf24] text-[#140e06] text-xs font-semibold disabled:opacity-50 transition-colors"
           >
             Block
           </button>
@@ -66,7 +66,7 @@ export function ApprovalModal({
             type="button"
             disabled={resolving}
             onClick={() => onResolve(approval.request_id, "approve")}
-            className="w-full py-2.5 px-4 rounded-lg border border-zinc-800 bg-[#0b0b0d] hover:bg-zinc-900 text-zinc-200 text-xs font-medium disabled:opacity-50 transition-colors"
+            className="w-full py-2.5 px-4 rounded-lg border border-[#2c251d] bg-[#161310] hover:bg-[#211c17] text-[#e6dfd5] text-xs font-medium disabled:opacity-50 transition-colors"
           >
             Allow once
           </button>

@@ -20,6 +20,7 @@ backend/shield.db
 backend/shield.db-journal
 temp_shadows/
 demo_servers/trigger_rug_pull.flag
+logs/
 
 # Per-person local AI spec & relay files (keep local to prevent merge conflicts)
 AGENTS.md

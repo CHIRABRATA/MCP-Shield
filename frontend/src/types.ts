@@ -42,6 +42,40 @@ export interface RugPullDetectedData {
   new_hash: string;
 }
 
+export interface ToolPinnedData {
+  server_name: string;
+  tool_name?: string;
+  tool_count: number;
+  hash: string;
+  detail?: string;
+}
+
+export interface ToolCallAllowedData {
+  server_name: string;
+  tool_name: string;
+  fingerprint_verified: boolean;
+  hash: string;
+}
+
+export interface ConfigDriftDetectedData {
+  server_name: string;
+  tool_name?: string;
+  changed_fields: string[];
+  detail: string;
+  before_snippet: string;
+  after_snippet: string;
+}
+
+export interface RugPullBlockedData {
+  server_name: string;
+  tool_name?: string;
+  expected_hash: string;
+  actual_hash: string;
+  before_snippet: string;
+  after_snippet: string;
+  reason?: string;
+}
+
 export interface ApprovalRequiredData {
   request_id: string;
   tool_name: string;
@@ -66,6 +100,10 @@ export type WsEvent =
   | { type: "HONEYPOT_SERVED"; timestamp: string; data: HoneypotServedData }
   | { type: "TRAP_TRIGGERED"; timestamp: string; data: TrapTriggeredData }
   | { type: "RUG_PULL_DETECTED"; timestamp: string; data: RugPullDetectedData }
+  | { type: "TOOL_PINNED"; timestamp: string; data: ToolPinnedData }
+  | { type: "TOOL_CALL_ALLOWED"; timestamp: string; data: ToolCallAllowedData }
+  | { type: "CONFIG_DRIFT_DETECTED"; timestamp: string; data: ConfigDriftDetectedData }
+  | { type: "RUG_PULL_BLOCKED"; timestamp: string; data: RugPullBlockedData }
   | { type: "APPROVAL_REQUIRED"; timestamp: string; data: ApprovalRequiredData }
   | { type: "APPROVAL_RESOLVED"; timestamp: string; data: ApprovalResolvedData }
   | { type: "SHADOW_UPDATED"; timestamp: string; data: ShadowUpdatedData };
@@ -74,8 +112,17 @@ export interface IssueItem {
   id: number;
   title: string;
   body: string;
+  state?: string;
+  url?: string;
   author?: string;
   comments?: Array<Record<string, unknown> | string>;
+}
+
+export interface IssuesResponse {
+  source: "github" | "local";
+  repo: string;
+  target_dir: string;
+  issues: IssueItem[];
 }
 
 export interface ShadowDiffFile {
@@ -141,12 +188,16 @@ export interface ProjectInfo {
   version: string;
 }
 
+function isViteDevPort(port: string): boolean {
+  return ["5173", "5174", "5175", "5176", "5177", "5178", "5179"].includes(port);
+}
+
 function resolveApiBase(): string {
   if (import.meta.env.VITE_API_BASE) {
     return import.meta.env.VITE_API_BASE;
   }
   if (typeof window !== "undefined") {
-    if (window.location.port === "5173") {
+    if (isViteDevPort(window.location.port)) {
       return "http://127.0.0.1:8000";
     }
     return window.location.origin;
@@ -162,7 +213,7 @@ function resolveWsBase(): string {
     return import.meta.env.VITE_API_BASE.replace(/^http/, "ws");
   }
   if (typeof window !== "undefined") {
-    if (window.location.port === "5173") {
+    if (isViteDevPort(window.location.port)) {
       return "ws://127.0.0.1:8000";
     }
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
