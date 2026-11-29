@@ -440,19 +440,19 @@ export function LiveFeed({
                 textClass = "text-rose-400";
               } else if (event.type === "TOOL_PINNED") {
                 subject = `${event.data.server_name} · pin`;
-                detail = event.data.reason;
+                detail = event.data.detail ?? event.data.reason ?? "Tool definitions pinned";
                 statusLabel = "Pinned";
                 dotClass = "bg-emerald-400";
                 textClass = "text-emerald-400";
               } else if (event.type === "TOOL_CALL_ALLOWED") {
                 subject = `${event.data.server_name} · ${event.data.tool_name}`;
-                detail = event.data.reason;
+                detail = event.data.reason ?? "Fingerprint verified";
                 statusLabel = "Allowed";
                 dotClass = "bg-emerald-400";
                 textClass = "text-emerald-400";
               } else if (event.type === "CONFIG_DRIFT_DETECTED") {
                 subject = `${event.data.server_name} · drift`;
-                detail = event.data.detail ?? event.data.reason;
+                detail = event.data.detail ?? event.data.reason ?? "Configuration drift detected";
                 statusLabel = "Drift";
                 dotClass = "bg-amber-400";
                 textClass = "text-amber-400";

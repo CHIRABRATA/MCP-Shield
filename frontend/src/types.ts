@@ -45,23 +45,29 @@ export interface RugPullDetectedData {
 export interface ToolPinnedData {
   server_name: string;
   tool_name?: string;
-  tool_count: number;
-  hash: string;
+  tool_count?: number;
+  tools_count?: number;
+  hash?: string;
+  sha256_hash?: string;
   detail?: string;
+  reason?: string;
 }
 
 export interface ToolCallAllowedData {
   server_name: string;
   tool_name: string;
-  fingerprint_verified: boolean;
-  hash: string;
+  fingerprint_verified?: boolean;
+  hash?: string;
+  sha256_hash?: string;
+  reason?: string;
 }
 
 export interface ConfigDriftDetectedData {
   server_name: string;
   expected_hash: string;
   actual_hash: string;
-  reason: string;
+  detail?: string;
+  reason?: string;
 }
 
 export interface RugPullBlockedData {
@@ -89,37 +95,6 @@ export interface ApprovalResolvedData {
 
 export interface ShadowUpdatedData {
   changed_files_count: number;
-}
-
-export interface ToolPinnedData {
-  server_name: string;
-  sha256_hash: string;
-  tools_count?: number;
-  reason: string;
-}
-
-export interface ToolCallAllowedData {
-  server_name: string;
-  tool_name: string;
-  sha256_hash: string;
-  reason: string;
-}
-
-export interface ConfigDriftDetectedData {
-  server_name: string;
-  expected_hash: string;
-  actual_hash: string;
-  reason: string;
-}
-
-export interface RugPullBlockedData {
-  server_name: string;
-  tool_name?: string;
-  expected_hash: string;
-  actual_hash: string;
-  before_snippet: string;
-  after_snippet: string;
-  reason: string;
 }
 
 export type WsEvent =
