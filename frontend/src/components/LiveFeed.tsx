@@ -50,7 +50,6 @@ export function LiveFeed({
   );
   const trapEv = events.find((e) => e.event.type === "TRAP_TRIGGERED");
   const rugEv = events.find((e) => e.event.type === "RUG_PULL_DETECTED");
-  const rugBlockedEv = events.find((e) => e.event.type === "RUG_PULL_BLOCKED");
   const exitToolEv = events.find(
     (e) =>
       e.event.type === "TOOL_EVENT" &&
@@ -59,7 +58,7 @@ export function LiveFeed({
 
   const step1Done = hasPrompt;
   const step2Tainted = Boolean(taintEv);
-  const step4Status = trapEv || rugBlockedEv
+  const step4Status = trapEv
     ? "Blocked"
     : exitToolEv
     ? exitToolEv.event.type === "TOOL_EVENT"
@@ -72,8 +71,6 @@ export function LiveFeed({
     const isHeld =
       event.type === "TRAP_TRIGGERED" ||
       event.type === "RUG_PULL_DETECTED" ||
-      event.type === "RUG_PULL_BLOCKED" ||
-      event.type === "CONFIG_DRIFT_DETECTED" ||
       event.type === "APPROVAL_REQUIRED" ||
       event.type === "HONEYPOT_SERVED" ||
       (event.type === "TOOL_EVENT" &&
@@ -378,7 +375,15 @@ export function LiveFeed({
                   <span className="font-mono text-zinc-500">{ts}</span>
                   <span className="font-mono text-zinc-200 truncate">{subject}</span>
                   <span className="text-zinc-400 truncate">{detail}</span>
-                  <span className={`flex items-center gap-1.5 text-[11px] font-medium ${textClass}`}>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-medium ${
+                      dotClass.includes("emerald")
+                        ? "border-emerald-500/25 bg-emerald-500/10"
+                        : dotClass.includes("rose")
+                        ? "border-rose-500/25 bg-rose-500/10"
+                        : "border-[#f59e0b]/30 bg-[#f59e0b]/10"
+                    } ${textClass}`}
+                  >
                     <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
                     {statusLabel}
                   </span>
