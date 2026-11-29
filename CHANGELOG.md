@@ -1,0 +1,13 @@
+# Changelog
+
+All notable changes to **MCP-Shield** are documented in this file.
+
+## [0.1.0] - 2026-11-29
+
+### Added
+- **Fail-Closed JSON-RPC Stdio Reverse Proxy** (`mcp-shield proxy`): Intercepts `tools/list` and `tools/call`, preserves JSON-RPC IDs and concurrent requests, supports newline-delimited and `Content-Length` framing, forwards `stderr` safely, and fails closed when the control server is unavailable.
+- **Core Security Runtime**: 3-mode policy evaluation (`off`, `naive`, `shield`), session-specific taint tracking, SHA-256 tool definition pinning, shadow-copy workspace isolation, Docker `--network=none` / fallback sandbox execution, and per-session honey-token deception across raw, reversed, URL-encoded, and Base64 encodings.
+- **Typer CLI & OS-Standard Paths**: Added `mcp-shield init`, `connect`, `disconnect`, `status`, `doctor`, `proxy`, and `mcp-start` using OS-appropriate config/data/log/backup directories with secret redaction and `--dry-run` support.
+- **Antigravity & VS Code Adapters**: Automatic detection and wrapping of `~/.gemini/config/mcp_config.json`, `.agents/mcp_config.json`, and `.vscode/mcp.json` with timestamped backups, double-wrap prevention, and MCP handshake verification.
+- **Web Console & Landing Page**: Bundled production static assets (`src/mcp_shield/static/`) featuring a dynamic amber plexus landing page, package & CLI documentation, and live WebSocket security console.
+

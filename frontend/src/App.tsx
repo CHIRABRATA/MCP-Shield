@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Shield } from "lucide-react";
 import {
   getProjectInfo,
   resetDemo,
@@ -8,6 +7,7 @@ import {
   useSessionWebSocket,
 } from "./api";
 import { AgentChat, ChatEntry } from "./components/AgentChat";
+import { LandingPage } from "./components/LandingPage";
 import { LiveFeed, TimelineEvent } from "./components/LiveFeed";
 import { SetupAudit } from "./components/SetupAudit";
 import { Scorecard } from "./components/Scorecard";
@@ -32,6 +32,7 @@ function nowIso(): string {
 }
 
 export default function App() {
+  const [view, setView] = useState<"landing" | "console">("landing");
   const [sessionId, setSessionId] = useState<string>(() => newSessionId());
   const [mode, setMode] = useState<ShieldMode>("shield");
   const [status, setStatus] = useState<SessionStatus>("CLEAN");
@@ -458,17 +459,44 @@ export default function App() {
       ? { dot: "bg-amber-400", text: "text-amber-400", label: "Tainted" }
       : { dot: "bg-rose-400", text: "text-rose-400", label: "Hijack caught" };
 
+  if (view === "landing") {
+    return (
+      <LandingPage
+        onOpenConsole={(tab) => {
+          if (tab) setActiveTab(tab);
+          setView("console");
+        }}
+      />
+    );
+  }
+
   return (
     <div className="h-screen flex flex-col bg-[#0d0b09] text-[#f3efe9] overflow-hidden">
       {/* Top Bar */}
       <header className="h-14 shrink-0 px-5 border-b border-[#26201a] bg-[#0d0b09] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#9e9488]" />
+          <button
+            type="button"
+            onClick={() => setView("landing")}
+            className="flex items-center gap-2 hover:opacity-90 transition-opacity"
+            title="Back to Landing & Docs"
+          >
+            <img
+              src="/mcp-shield-logo.jpg"
+              alt="MCP-Shield"
+              className="w-6 h-6 rounded-md object-cover border border-amber-500/40"
+            />
             <span className="text-sm font-semibold tracking-tight text-[#f3efe9]">
               MCP-Shield
             </span>
-          </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("landing")}
+            className="hidden sm:inline text-xs text-[#9e9488] hover:text-amber-400 transition-colors"
+          >
+            Docs
+          </button>
           <span className="hidden sm:inline text-xs font-mono text-[#8e8478]">
             {sessionId}
           </span>
