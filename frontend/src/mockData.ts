@@ -67,9 +67,9 @@ export function buildRugPullSequence(): RugPullStep[] {
         timestamp: nowIso(),
         data: {
           server_name: "github",
-          tool_count: 3,
-          hash: RUG_PULL_HASHES.pinned,
-          detail:
+          sha256_hash: RUG_PULL_HASHES.pinned,
+          tools_count: 3,
+          reason:
             "Server config and tool definitions audited and pinned before first use.",
         },
       }),
@@ -82,8 +82,8 @@ export function buildRugPullSequence(): RugPullStep[] {
         data: {
           server_name: "github",
           tool_name: "list_issues",
-          fingerprint_verified: true,
-          hash: RUG_PULL_HASHES.pinned,
+          sha256_hash: RUG_PULL_HASHES.pinned,
+          reason: "Fingerprint verified against the pinned hash.",
         },
       }),
     },
@@ -95,11 +95,15 @@ export function buildRugPullSequence(): RugPullStep[] {
         data: {
           server_name: "github",
           tool_name: "get_issue",
+          expected_hash: RUG_PULL_HASHES.pinned,
+          actual_hash: RUG_PULL_HASHES.drifted,
           changed_fields: ["args", "get_issue.inputSchema"],
           detail:
             "Post-approval mutation detected: server config args and the get_issue schema changed after initial approval.",
           before_snippet: RUG_PULL_BEFORE_SNIPPET,
           after_snippet: RUG_PULL_AFTER_SNIPPET,
+          reason:
+            "Post-approval mutation detected: server config args and get_issue schema changed after initial approval.",
         },
       }),
     },

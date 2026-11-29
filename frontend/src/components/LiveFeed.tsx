@@ -452,7 +452,7 @@ export function LiveFeed({
                 textClass = "text-emerald-400";
               } else if (event.type === "CONFIG_DRIFT_DETECTED") {
                 subject = `${event.data.server_name} · drift`;
-                detail = event.data.reason;
+                detail = event.data.detail ?? event.data.reason;
                 statusLabel = "Drift";
                 dotClass = "bg-amber-400";
                 textClass = "text-amber-400";

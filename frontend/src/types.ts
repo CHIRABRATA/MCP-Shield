@@ -59,11 +59,9 @@ export interface ToolCallAllowedData {
 
 export interface ConfigDriftDetectedData {
   server_name: string;
-  tool_name?: string;
-  changed_fields: string[];
-  detail: string;
-  before_snippet: string;
-  after_snippet: string;
+  expected_hash: string;
+  actual_hash: string;
+  reason: string;
 }
 
 export interface RugPullBlockedData {
@@ -73,7 +71,7 @@ export interface RugPullBlockedData {
   actual_hash: string;
   before_snippet: string;
   after_snippet: string;
-  reason?: string;
+  reason: string;
 }
 
 export interface ApprovalRequiredData {
